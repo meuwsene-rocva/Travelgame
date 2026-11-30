@@ -136,7 +136,74 @@
     }
   }
 
+  /* ---------- Badges & Hall of Fame (localStorage) ---------- */
+  const LS_BADGES = 'rocva_travelgame_badges_v1';
+  const LS_HOF = 'rocva_travelgame_hof_v1';
+
+  function lsRead(key, fallback) {
+    try {
+      const v = JSON.parse(localStorage.getItem(key) || 'null');
+      return v == null ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function lsWrite(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); } catch (_) {}
+  }
+
+  function getUnlockedBadges() {
+    const v = lsRead(LS_BADGES, {});
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  }
+
+  /** Controleert alle badges op een eindsamenvatting en geeft de NIEUW verdiende terug. */
+  function awardBadges(summary) {
+    const unlocked = getUnlockedBadges();
+    const earned = [];
+    const fresh = [];
+    (DATA.achievements || []).forEach(a => {
+      let ok = false;
+      try { ok = !!a.check(summary); } catch (_) {}
+      if (!ok) return;
+      earned.push(a.id);
+      if (!unlocked[a.id]) {
+        unlocked[a.id] = Date.now();
+        fresh.push(a.id);
+      }
+    });
+    lsWrite(LS_BADGES, unlocked);
+    return { earned, fresh };
+  }
+
+  function getHallOfFame() {
+    const v = lsRead(LS_HOF, []);
+    return Array.isArray(v) ? v : [];
+  }
+
+  /** Voegt score toe aan top-10 en geeft de positie (1-10) terug, of 0 als niet in de top. */
+  function addToHallOfFame(s) {
+    const list = getHallOfFame();
+    const entry = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      name: s.playerName,
+      avatar: s.avatar,
+      score: s.totalScore,
+      rank: s.rank,
+      dest: s.destination,
+      date: new Date().toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })
+    };
+    list.push(entry);
+    list.sort((a, b) => b.score - a.score);
+    const top = list.slice(0, 10);
+    lsWrite(LS_HOF, top);
+    const pos = top.findIndex(e => e.id === entry.id);
+    return pos >= 0 ? pos + 1 : 0;
+  }
+
   /* ---------- Global App State ---------- */
+  let sceneToken = 0; // verhoogd bij schermwissel; timers van oude schermen stoppen dan vanzelf
+
   const appState = {
     mode: 'solo', // 'solo' | 'teams'
     setup: {
@@ -173,6 +240,9 @@
       entertainment: null,
       gamechanger: null,
       redButtonResult: null,
+      quizCorrect: 0,
+      quizTotal: 0,
+      quizFast: 0,
       log: []
     };
   }
@@ -298,7 +368,77 @@
      SCREENS
      ========================================================= */
 
+  function renderBadgeGridHtml(highlightIds = [], freshIds = []) {
+    const unlocked = getUnlockedBadges();
+    return `
+      <div class="badge-grid">
+        ${(DATA.achievements || []).map(a => {
+          const has = !!unlocked[a.id];
+          const hi = highlightIds.includes(a.id);
+          const isNew = freshIds.includes(a.id);
+          return `
+            <div class="badge-tile ${has ? 'unlocked' : 'locked'} ${hi ? 'earned-now' : ''} ${isNew ? 'is-new' : ''}" title="${escapeHtml(a.desc)}">
+              ${isNew ? '<span class="badge-new">NIEUW!</span>' : ''}
+              <span class="badge-emoji">${has ? a.emoji : '🔒'}</span>
+              <strong>${escapeHtml(a.title)}</strong>
+              <small>${escapeHtml(a.desc)}</small>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  }
+
+  function renderHofListHtml(highlightPos = 0) {
+    const hof = getHallOfFame();
+    if (!hof.length) {
+      return `<p class="hof-empty">Nog geen scores op dit apparaat. Speel een reis en claim plek #1! 🥇</p>`;
+    }
+    const medals = ['🥇', '🥈', '🥉'];
+    return `
+      <ol class="hof-list">
+        ${hof.map((e, i) => `
+          <li class="${highlightPos === i + 1 ? 'me' : ''}">
+            <span class="hof-pos">${medals[i] || `#${i + 1}`}</span>
+            <span class="hof-name">${escapeHtml(e.avatar || '')} ${escapeHtml(e.name)}<small>${escapeHtml(e.dest || '')} • ${escapeHtml(e.date || '')}</small></span>
+            <span class="hof-rank rank-${escapeHtml(e.rank)}">${escapeHtml(e.rank)}</span>
+            <span class="hof-score">${e.score}</span>
+          </li>
+        `).join('')}
+      </ol>
+    `;
+  }
+
+  function renderTrophyRoomHtml() {
+    const total = (DATA.achievements || []).length;
+    const have = Object.keys(getUnlockedBadges()).length;
+    return `
+      <section class="stage-card trophy-room">
+        <div class="trophy-col">
+          <div class="step-header" style="margin-bottom:10px;">
+            <div>
+              <span class="step-kicker">Verzamel ze allemaal</span>
+              <h2 class="step-title">🏅 Badges <span class="count-chip">${have}/${total}</span></h2>
+            </div>
+          </div>
+          <div class="badge-progress"><div style="width:${total ? (have / total) * 100 : 0}%"></div></div>
+          ${renderBadgeGridHtml()}
+        </div>
+        <div class="trophy-col">
+          <div class="step-header" style="margin-bottom:10px;">
+            <div>
+              <span class="step-kicker">Top 10 op dit apparaat</span>
+              <h2 class="step-title">🏆 Hall of Fame</h2>
+            </div>
+          </div>
+          ${renderHofListHtml()}
+        </div>
+      </section>
+    `;
+  }
+
   function renderStartScreen() {
+    sceneToken++;
     appState.run = null;
     appState.teamResults = [];
     appState.currentTeamIndex = 0;
@@ -330,6 +470,10 @@
                 <strong>Canvas-klaar</strong>
                 <span>Reispaspoort &amp; 2-Teams</span>
               </div>
+            </div>
+            <div class="hero-visual">
+              <img src="assets/img/hero.webp" alt="Illustratie van jonge reizigers met rugzakken voor een wereldkaart" loading="eager" />
+              <span class="hero-visual-tag">🏅 ${Object.keys(getUnlockedBadges()).length}/${(DATA.achievements || []).length} badges verzameld</span>
             </div>
           </div>
 
@@ -415,6 +559,8 @@
           `).join('')}
         </div>
       </section>
+
+      ${renderTrophyRoomHtml()}
     `;
 
     $$('.mode-btn', stage).forEach(btn => {
@@ -492,7 +638,8 @@
             const regionLabel = d.region === 'NL' ? 'Nederland' : d.region === 'EU' ? 'Europa' : 'Buiten Europa';
             const tagCls = d.region === 'NL' ? 'eco' : d.region === 'EU' ? 'blue' : 'warn';
             return `
-              <button type="button" class="choice-card" data-dest="${d.id}">
+              <button type="button" class="choice-card has-media" data-dest="${d.id}">
+                ${d.image ? `<div class="choice-media" style="background-image:url('${d.image}')"><span class="choice-media-emoji">${d.emoji}</span></div>` : ''}
                 <div class="choice-card-top">
                   <span class="choice-emoji">${d.emoji}</span>
                   <span class="choice-tag ${tagCls}">${regionLabel}</span>
@@ -680,7 +827,7 @@
         fun: 18,
         label: `Dilemma: 🐶 ${r.dogName} mee op reis`
       });
-      renderStep3Stay();
+      renderTravelCutscene();
     });
 
     $('#dog-hotel', stage).addEventListener('click', () => {
@@ -693,8 +840,109 @@
         fun: 6,
         label: `Dilemma: 🏨 ${r.dogName} in Hondenhotel`
       });
-      renderStep3Stay();
+      renderTravelCutscene();
     });
+  }
+
+  /* ---------- REIS-CUTSCENE (na vervoer + hondje-dilemma) ---------- */
+  function renderTravelCutscene() {
+    const r = appState.run;
+    const d = r.destination;
+    const t = r.transport;
+    r.step = 2.75;
+    updateHud();
+    const token = ++sceneToken;
+
+    const dur = Math.min(4.2, 2.2 + (t.days || 0) * 0.25);
+    const flavors = (DATA.travelFlavor && DATA.travelFlavor[t.id]) || ['Onderweg…'];
+    const vehicle = `${t.emoji}${r.dogWithMe ? '🐶' : ''}`;
+
+    const stage = $('#game-stage');
+    stage.innerHTML = `
+      <section class="stage-card cutscene-card">
+        <div class="cutscene-head">
+          <div>
+            <span class="step-kicker">Onderweg • ${escapeHtml(t.name)}${r.dogWithMe ? ` met ${escapeHtml(r.dogName)}` : ''}</span>
+            <h2 class="step-title"><span class="cutscene-vehicle">${vehicle}</span> Amsterdam → ${escapeHtml(d.name)}</h2>
+          </div>
+          <button id="btn-skip-cutscene" type="button" class="btn-secondary btn-sm">Overslaan ⏭</button>
+        </div>
+
+        <div id="map-slot" class="cutscene-map"></div>
+
+        <div class="cutscene-stats">
+          <div class="cs-stat"><span>💶 Reiskosten</span><strong id="cs-cost">€ 0</strong></div>
+          <div class="cs-stat"><span>🌍 CO₂</span><strong id="cs-co2">0,00</strong></div>
+          <div class="cs-stat"><span>⏱️ Reistijd</span><strong id="cs-time">0%</strong></div>
+        </div>
+        <div class="cutscene-progress"><div id="cs-bar"></div></div>
+        <p id="cs-flavor" class="cutscene-flavor">${escapeHtml(flavors[0])}</p>
+
+        <div id="cs-arrive" class="cutscene-arrive hidden">
+          <div class="arrive-stamp">📍 AANGEKOMEN IN ${escapeHtml(d.name.toUpperCase())}!</div>
+          <button id="btn-cs-continue" type="button" class="btn-primary btn-lg">🏨 Inchecken →</button>
+        </div>
+      </section>
+    `;
+
+    MAP.render($('#map-slot', stage), {
+      selectedId: d.id,
+      transportEmoji: t.emoji,
+      dogIncluded: r.dogWithMe,
+      interactive: false,
+      animateOnce: true,
+      duration: dur,
+      compact: true
+    });
+
+    AUDIO.travel();
+    AUDIO.whoosh(Math.min(2.2, dur * 0.7));
+
+    let done = false;
+    const proceed = () => {
+      if (done || token !== sceneToken) return;
+      done = true;
+      sceneToken++;
+      AUDIO.click();
+      renderStep3Stay();
+    };
+
+    const start = performance.now();
+    let flavorIdx = 0;
+    let lastFlavor = start;
+    let arrived = false;
+
+    const frame = (now) => {
+      if (token !== sceneToken) return;
+      const p = Math.min(1, (now - start) / (dur * 1000));
+      const eased = 1 - Math.pow(1 - p, 2);
+      $('#cs-cost', stage).textContent = fmtEuro(Math.round(t.cost * eased));
+      $('#cs-co2', stage).textContent = fmtNum(t.co2 * eased, 2);
+      $('#cs-time', stage).textContent = p < 1 ? `${Math.round(p * 100)}%` : t.timeLabel;
+      $('#cs-bar', stage).style.width = `${p * 100}%`;
+      if (now - lastFlavor > 1300 && flavors.length > 1) {
+        lastFlavor = now;
+        flavorIdx = (flavorIdx + 1) % flavors.length;
+        const fl = $('#cs-flavor', stage);
+        fl.classList.remove('pop');
+        void fl.offsetWidth;
+        fl.textContent = flavors[flavorIdx];
+        fl.classList.add('pop');
+      }
+      if (p < 1) {
+        requestAnimationFrame(frame);
+      } else if (!arrived) {
+        arrived = true;
+        AUDIO.good();
+        $('#btn-skip-cutscene', stage).classList.add('hidden');
+        $('#cs-arrive', stage).classList.remove('hidden');
+        setTimeout(proceed, 3200);
+      }
+    };
+    requestAnimationFrame(frame);
+
+    $('#btn-skip-cutscene', stage).addEventListener('click', proceed);
+    $('#btn-cs-continue', stage).addEventListener('click', proceed);
   }
 
   /* ---------- STEP 3: VERBLIJF ---------- */
@@ -831,7 +1079,7 @@
           </div>
 
           <div id="gc-continue-wrap" class="hidden" style="margin-top:16px;">
-            <button id="btn-after-gc" type="button" class="btn-primary btn-lg">Verder naar Vermaak →</button>
+            <button id="btn-after-gc" type="button" class="btn-primary btn-lg">🧠 Verder naar de Klimaatquiz →</button>
           </div>
         </div>
       </section>
@@ -868,8 +1116,152 @@
 
     $('#btn-after-gc', stage).addEventListener('click', () => {
       AUDIO.click();
-      renderStep4Entertainment();
+      renderClimateQuiz();
     });
+  }
+
+  /* ---------- KLIMAATQUIZ (tussen Gamechanger en Vermaak) ---------- */
+  function shuffle(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function renderClimateQuiz() {
+    const r = appState.run;
+    const pool = DATA.quiz || [];
+    const cfg = DATA.quizConfig || { perRun: 2, seconds: 12, fastSeconds: 4, rewardMoney: 100, rewardFun: 8, fastBonusFun: 4 };
+    if (!pool.length) {
+      renderStep4Entertainment();
+      return;
+    }
+    r.step = 3.75;
+    updateHud();
+    const questions = shuffle(pool).slice(0, Math.min(cfg.perRun, pool.length));
+    let qIdx = 0;
+
+    const showQuestion = () => {
+      const token = ++sceneToken;
+      const q = questions[qIdx];
+      const opts = shuffle(q.options.map((text, i) => ({ text, correct: i === q.answer })));
+      r.quizTotal += 1;
+
+      const stage = $('#game-stage');
+      stage.innerHTML = `
+        <section class="stage-card quiz-card">
+          <div class="quiz-head">
+            <div>
+              <span class="step-kicker">Klimaatquiz • Vraag ${qIdx + 1} van ${questions.length}</span>
+              <h2 class="step-title">🧠 ${escapeHtml(q.q)}</h2>
+            </div>
+            <div class="quiz-timer" id="quiz-timer" aria-live="polite">
+              <svg viewBox="0 0 44 44" aria-hidden="true">
+                <circle cx="22" cy="22" r="19" class="qt-bg" />
+                <circle cx="22" cy="22" r="19" class="qt-fg" id="qt-ring" pathLength="100" />
+              </svg>
+              <span id="qt-num">${cfg.seconds}</span>
+            </div>
+          </div>
+          <p class="step-subtitle">Goed = <strong>+${fmtEuro(cfg.rewardMoney)}</strong> &amp; <strong>+${cfg.rewardFun} ⭐</strong> • binnen ${cfg.fastSeconds} sec. = <strong>⚡ +${cfg.fastBonusFun} extra</strong></p>
+
+          <div class="choices-grid quiz-options">
+            ${opts.map((o, i) => `
+              <button type="button" class="choice-card quiz-option" data-opt="${i}">
+                <span class="quiz-letter">${'ABC'[i] || i + 1}</span>
+                <span class="quiz-text">${escapeHtml(o.text)}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div id="quiz-feedback" class="quiz-feedback hidden"></div>
+        </section>
+      `;
+
+      const started = performance.now();
+      let answered = false;
+      const ring = $('#qt-ring', stage);
+      const num = $('#qt-num', stage);
+      let lastSec = cfg.seconds;
+
+      const timer = setInterval(() => {
+        if (token !== sceneToken || answered) { clearInterval(timer); return; }
+        const elapsed = (performance.now() - started) / 1000;
+        const left = Math.max(0, cfg.seconds - elapsed);
+        ring.style.strokeDashoffset = `${100 - (left / cfg.seconds) * 100}`;
+        const sec = Math.ceil(left);
+        if (sec !== lastSec) {
+          lastSec = sec;
+          num.textContent = sec;
+          if (sec <= 3 && sec > 0) {
+            AUDIO.tick(880);
+            $('#quiz-timer', stage).classList.add('urgent');
+          }
+        }
+        if (left <= 0) {
+          clearInterval(timer);
+          answer(-1);
+        }
+      }, 100);
+
+      const answer = (optIdx) => {
+        if (answered || token !== sceneToken) return;
+        answered = true;
+        clearInterval(timer);
+        const elapsed = (performance.now() - started) / 1000;
+        const chosen = opts[optIdx];
+        const correct = !!(chosen && chosen.correct);
+        const fast = correct && elapsed <= cfg.fastSeconds;
+
+        $$('.quiz-option', stage).forEach((btn, i) => {
+          btn.disabled = true;
+          if (opts[i].correct) btn.classList.add('is-correct');
+          else if (i === optIdx) btn.classList.add('is-wrong');
+        });
+
+        if (correct) {
+          r.quizCorrect += 1;
+          if (fast) r.quizFast += 1;
+          AUDIO.good();
+          applyDelta({
+            money: cfg.rewardMoney,
+            fun: cfg.rewardFun + (fast ? cfg.fastBonusFun : 0),
+            label: `Klimaatquiz: ✅ Vraag ${qIdx + 1} goed${fast ? ' ⚡ (snel!)' : ''}`
+          });
+        } else {
+          AUDIO.bad();
+          r.log.push({ label: `Klimaatquiz: ${optIdx < 0 ? '⏰ Tijd op' : '❌ Fout'} bij vraag ${qIdx + 1}`, money: 0, co2: 0, days: 0, fun: 0 });
+        }
+
+        const isLast = qIdx >= questions.length - 1;
+        const fb = $('#quiz-feedback', stage);
+        fb.className = `quiz-feedback ${correct ? 'good' : 'bad'}`;
+        fb.innerHTML = `
+          <div class="quiz-verdict">${correct ? (fast ? '⚡ Bliksemsnel én goed!' : '✅ Goed zo!') : (optIdx < 0 ? '⏰ Tijd is op!' : '❌ Helaas, fout!')}</div>
+          <p>💡 ${escapeHtml(q.explain)}</p>
+          <button id="btn-quiz-next" type="button" class="btn-primary">${isLast ? '🎉 Verder naar Vermaak →' : 'Volgende vraag →'}</button>
+        `;
+        $('#btn-quiz-next', stage).addEventListener('click', () => {
+          AUDIO.click();
+          if (isLast) {
+            sceneToken++;
+            renderStep4Entertainment();
+          } else {
+            qIdx += 1;
+            showQuestion();
+          }
+        });
+        $('#btn-quiz-next', stage).focus({ preventScroll: true });
+      };
+
+      $$('.quiz-option', stage).forEach(btn => {
+        btn.addEventListener('click', () => answer(Number(btn.dataset.opt)));
+      });
+    };
+
+    showQuestion();
   }
 
   /* ---------- STEP 4: VERMAAK ---------- */
@@ -882,6 +1274,14 @@
     const stage = $('#game-stage');
     stage.innerHTML = `
       <section class="stage-card">
+        ${d.image ? `
+          <div class="dest-banner" style="background-image:url('${d.image}')">
+            <div class="dest-banner-text">
+              <span>${d.emoji} Welkom in</span>
+              <strong>${escapeHtml(d.name)}</strong>
+            </div>
+          </div>
+        ` : ''}
         <div class="step-header">
           <div>
             <span class="step-kicker">Stap 4 van 6 • Activiteiten in ${escapeHtml(d.name)}</span>
@@ -1121,8 +1521,20 @@
       totalScore,
       rank,
       verifyCode,
+      destId: r.destination.id,
+      destImage: r.destination.image || '',
+      missionId: r.mission.id,
+      redType: r.redButtonResult ? r.redButtonResult.type : 'skip',
+      quizCorrect: r.quizCorrect,
+      quizTotal: r.quizTotal,
+      quizFast: r.quizFast,
       log: [...r.log]
     };
+
+    const badgeResult = awardBadges(summary);
+    summary.badgesEarned = badgeResult.earned;
+    summary.badgesNew = badgeResult.fresh;
+    summary.hofPos = addToHallOfFame(summary);
 
     appState.teamResults[r.teamIndex] = summary;
 
@@ -1157,6 +1569,7 @@
       `Missie: ${s.missionTitle} (${s.missionDone ? 'GEHAALD' : 'NIET GEHAALD'})`,
       `Keuzes: ${s.destination} | ${s.transport} | ${s.stay} | ${s.entertainment}`,
       `Resultaat: Budget ${fmtEuro(s.budget)} | Aardes ${fmtNum(s.earths, 2)}/4,0 | Dooms Clock ${fmtDays(s.days)} | Belevenis ${s.fun} pt`,
+      `Klimaatquiz: ${s.quizCorrect}/${s.quizTotal} goed | Badges deze reis: ${(s.badgesEarned || []).length}`,
       `Eindscore: ${s.totalScore} punten — Rang ${s.rank} (${s.valid ? 'Geldige reis' : 'Game Over'})`,
       `Verificatiecode: ${s.verifyCode}`
     ].join('\n');
@@ -1273,7 +1686,7 @@
       <section class="stage-card">
         <div class="passport-grid">
           <div class="passport-book">
-            <div class="passport-top">
+            <div class="passport-top ${s.destImage ? 'has-cover' : ''}" ${s.destImage ? `style="background-image:linear-gradient(90deg, rgba(26,29,35,0.94) 0%, rgba(26,29,35,0.72) 55%, rgba(26,29,35,0.35) 100%), url('${s.destImage}')"` : ''}>
               <div class="passport-top-left">
                 <span style="font-size:28px;">${s.avatar}</span>
                 <div>
@@ -1281,14 +1694,23 @@
                   <div style="font-family:var(--font-display);font-size:20px;font-weight:900;">${escapeHtml(s.playerName)} → ${escapeHtml(s.destination)}</div>
                 </div>
               </div>
-              <div class="passport-rank-stamp rank-${s.rank}" title="Eindrang">${s.rank}</div>
+              <div id="rank-stamp" class="passport-rank-stamp rank-${s.rank} stamp-pending" title="Eindrang">${s.rank}</div>
             </div>
 
             <div class="passport-body">
+              <div class="score-hero ${s.valid ? '' : 'is-fail'}">
+                <div>
+                  <span class="score-hero-label">${s.valid ? 'Eindscore' : 'Game Over — troostpunten'}</span>
+                  <strong class="score-hero-num"><span id="score-count">0</span><small> pt</small></strong>
+                </div>
+                <div class="score-hero-side">
+                  ${s.hofPos ? `<span class="hof-chip">🏆 #${s.hofPos} in Hall of Fame</span>` : ''}
+                  <span class="quiz-chip">🧠 Quiz ${s.quizCorrect}/${s.quizTotal}${s.quizFast ? ' ⚡' : ''}</span>
+                </div>
+              </div>
               <div class="callout-banner ${s.valid ? 'eco' : ''}" style="margin:0;${!s.valid ? 'background:var(--roc-red-soft);border-color:#F5B7C1;border-left-color:var(--roc-red);color:var(--roc-red-deeper);' : ''}">
                 <span>${s.valid ? '🏆' : '🚨'}</span>
                 <span>
-                  <strong>Eindscore: ${s.totalScore} punten</strong> —
                   ${s.valid
                     ? (s.missionDone ? `Missie "${escapeHtml(s.missionTitle)}" GEHAALD (+350 bonus)!` : `Geldige reis, maar missie "${escapeHtml(s.missionTitle)}" nét niet gehaald.`)
                     : 'Game Over! Je bent door je budget, aardes of Dooms Clock heen gegaan.'}
@@ -1348,6 +1770,16 @@
           </div>
         </div>
 
+        <div class="passport-badges">
+          <div class="step-header" style="margin-bottom:10px;">
+            <div>
+              <span class="step-kicker">Badges deze reis: ${s.badgesEarned.length}${s.badgesNew.length ? ` • <span style="color:var(--roc-red);">${s.badgesNew.length} NIEUW!</span>` : ''}</span>
+              <h3 class="step-title" style="font-size:20px;">🏅 Jouw badgecollectie (${Object.keys(getUnlockedBadges()).length}/${(DATA.achievements || []).length})</h3>
+            </div>
+          </div>
+          ${renderBadgeGridHtml(s.badgesEarned, s.badgesNew)}
+        </div>
+
         <div class="passport-actions" style="margin-top:18px;justify-content:space-between;border-top:1px solid var(--roc-border);padding-top:16px;">
           ${isTeam1Of2 ? `
             <button id="btn-next-team" type="button" class="btn-primary btn-lg">
@@ -1366,6 +1798,39 @@
         </div>
       </section>
     `;
+
+    // Score telt op, daarna klapt de rang-stempel erop
+    const countEl = $('#score-count', stage);
+    const stampEl = $('#rank-stamp', stage);
+    const target = s.totalScore;
+    const countDur = Math.min(1800, 600 + target * 0.6);
+    const t0 = performance.now();
+    let lastTick = 0;
+    const countFrame = (now) => {
+      if (!countEl.isConnected) return;
+      const p = Math.min(1, (now - t0) / countDur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      countEl.textContent = Math.round(target * eased);
+      if (now - lastTick > 90 && p < 1) {
+        lastTick = now;
+        AUDIO.tick(500 + p * 700);
+      }
+      if (p < 1) {
+        requestAnimationFrame(countFrame);
+      } else {
+        stampEl.classList.remove('stamp-pending');
+        stampEl.classList.add('stamp-in');
+        AUDIO.stamp();
+        if (s.badgesNew.length) {
+          setTimeout(() => AUDIO.badge(), 300);
+          setTimeout(() => showToast(`🏅 Nieuwe badge${s.badgesNew.length > 1 ? 's' : ''}: ${s.badgesNew.map(id => {
+            const a = DATA.achievements.find(x => x.id === id);
+            return a ? `${a.emoji} ${a.title}` : id;
+          }).join(', ')}`), 450);
+        }
+      }
+    };
+    requestAnimationFrame(countFrame);
 
     $('#btn-copy-canvas', stage).addEventListener('click', () => {
       const txt = buildCanvasReportText(s);
@@ -1604,6 +2069,20 @@
       );
     });
 
+    // Hall of Fame / badges resetten (docent)
+    $('#btn-reset-hof')?.addEventListener('click', () => {
+      if (!confirm('Weet je zeker dat je de Hall of Fame op dit apparaat wilt wissen?')) return;
+      lsWrite(LS_HOF, []);
+      showToast('🗑️ Hall of Fame gewist.');
+      if (!appState.run) renderStartScreen();
+    });
+    $('#btn-reset-badges')?.addEventListener('click', () => {
+      if (!confirm('Weet je zeker dat je alle verzamelde badges op dit apparaat wilt wissen?')) return;
+      lsWrite(LS_BADGES, {});
+      showToast('🗑️ Badges gewist.');
+      if (!appState.run) renderStartScreen();
+    });
+
     // Gamechanger Form
     $('#gc-form').addEventListener('submit', e => {
       e.preventDefault();
@@ -1651,8 +2130,48 @@
     });
   }
 
+  /* ---------- Sneltoetsen 1-9 + nummer-badges op keuzekaarten ---------- */
+  function decorateKeyHints() {
+    const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
+    cards.forEach((card, i) => {
+      if (i > 8) return;
+      let hint = card.querySelector(':scope > .key-hint');
+      if (!hint) {
+        hint = document.createElement('span');
+        hint.className = 'key-hint';
+        hint.setAttribute('aria-hidden', 'true');
+        card.appendChild(hint);
+      }
+      hint.textContent = String(i + 1);
+    });
+  }
+
+  function initKeyboard() {
+    const stage = $('#game-stage');
+    new MutationObserver(() => {
+      decorateKeyHints();
+      // Nieuw scherm? Scroll terug naar boven (handig op mobiel en in de Canvas-iframe)
+      if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }).observe(stage, { childList: true });
+    document.addEventListener('keydown', e => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target && e.target.isContentEditable)) return;
+      if ($$('.modal-backdrop').some(m => !m.classList.contains('hidden'))) return;
+      if (!/^[1-9]$/.test(e.key)) return;
+      const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
+      const card = cards[Number(e.key) - 1];
+      if (card) {
+        e.preventDefault();
+        card.classList.add('key-pressed');
+        card.click();
+      }
+    });
+  }
+
   /* ---------- Boot ---------- */
   loadCustomGamechangers();
   initChrome();
+  initKeyboard();
   renderStartScreen();
 })();

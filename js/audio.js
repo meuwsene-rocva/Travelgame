@@ -82,6 +82,18 @@ window.GameAudio = (function () {
     fail() {
       const notes = [330, 311, 293, 246];
       notes.forEach((n, i) => tone(n, 0.25, 'sawtooth', 0.075, i * 0.16));
+    },
+    stamp() {
+      tone(150, 0.2, 'sine', 0.22, 0, 55);
+      tone(95, 0.22, 'triangle', 0.12, 0.02, 45);
+    },
+    whoosh(duration = 1.2) {
+      tone(180, duration, 'sawtooth', 0.025, 0, 720);
+      tone(240, duration * 0.8, 'sine', 0.05, 0.05, 960);
+    },
+    badge() {
+      const notes = [783.99, 1046.5, 1318.5, 1567.98];
+      notes.forEach((n, i) => tone(n, 0.16, 'sine', 0.09, i * 0.07));
     }
   };
 })();

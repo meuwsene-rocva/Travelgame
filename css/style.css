@@ -2017,3 +2017,482 @@ html, body {
     margin-left: 0;
   }
 }
+
+/* =========================================================
+   v2 UPGRADE — echte kaart, cutscene, quiz, badges, Hall of Fame
+   ========================================================= */
+
+/* ---------- Echte wereldkaart ---------- */
+.map-continent {
+  fill: #FFFFFF;
+  stroke: #A9C9E2;
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+.map-graticule {
+  fill: none;
+  stroke: #FFFFFF;
+  stroke-width: 0.6;
+  opacity: 0.55;
+}
+.map-pin-group.dimmed { opacity: 0.45; }
+.map-pin-group.dimmed .map-pin-label-bg { fill: rgba(26, 29, 35, 0.6); }
+.map-pin-group:focus-visible { outline: none; }
+.map-pin-group:focus-visible .map-pin-dot { stroke: var(--roc-ink); stroke-width: 3; }
+.map-pin-leader { stroke: var(--roc-ink); stroke-width: 1; stroke-dasharray: 2 2; opacity: 0.7; }
+.map-pin-real { fill: var(--roc-ink); }
+.map-hub-pulse {
+  fill: rgba(26, 29, 35, 0.25);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pinPulse 2.4s ease-out infinite;
+}
+.map-vehicle-halo { fill: #FFFFFF; stroke: var(--roc-red); stroke-width: 2; filter: drop-shadow(0 2px 3px rgba(26, 29, 35, 0.25)); }
+.map-route-draw {
+  fill: none;
+  stroke: var(--roc-red);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: routeDraw linear forwards;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+}
+.map-stage-wrap { background: #D3E6F5; }
+.world-map-svg { margin: 0 auto; max-height: 340px; }
+.map-stage-wrap.is-interactive .world-map-svg { max-height: 400px; }
+.map-stage-wrap.is-cutscene .world-map-svg { max-height: 440px; }
+.map-stage-wrap.is-cutscene .map-route-path { opacity: 0.35; }
+.map-pin-label { font-size: 12px; }
+
+@keyframes routeDraw { to { stroke-dashoffset: 0; } }
+
+/* ---------- Hero-afbeelding startscherm ---------- */
+.hero-visual {
+  position: relative;
+  margin-top: 16px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 2px solid var(--roc-ink);
+  box-shadow: 6px 6px 0 var(--roc-red);
+}
+.hero-visual img {
+  display: block;
+  width: 100%;
+  height: 210px;
+  object-fit: cover;
+  object-position: center 40%;
+}
+.hero-visual-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  background: var(--roc-ink);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+
+/* ---------- Keuzekaarten met afbeelding ---------- */
+.choice-card.has-media { padding-top: 0; overflow: hidden; }
+.choice-media {
+  margin: 0 -15px;
+  height: 118px;
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  border-bottom: 3px solid var(--roc-red);
+  transition: transform 0.35s ease;
+}
+.choice-card.has-media:hover .choice-media { transform: scale(1.04); }
+.choice-media-emoji {
+  position: absolute;
+  left: 12px;
+  bottom: -18px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 2px solid var(--roc-ink);
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+}
+.choice-card.has-media .choice-card-top { justify-content: flex-end; margin-top: 4px; }
+.choice-card.has-media .choice-card-top .choice-emoji { display: none; }
+
+/* ---------- Sneltoets-badges ---------- */
+.key-hint {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--roc-ink);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 2;
+}
+.choice-card.has-media .key-hint { top: 8px; right: 8px; }
+.choice-card:not(.has-media) .choice-card-top { padding-right: 26px; }
+.choice-card.key-pressed { animation: popCard 0.25s ease; }
+@media (hover: none) { .key-hint { display: none; } }
+
+/* ---------- Bestemmingsbanner (stap 4) ---------- */
+.dest-banner {
+  height: 150px;
+  border-radius: var(--radius-md);
+  background-size: cover;
+  background-position: center;
+  position: relative;
+  margin-bottom: 16px;
+  overflow: hidden;
+  border: 2px solid var(--roc-ink);
+}
+.dest-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(26, 29, 35, 0.85) 0%, rgba(26, 29, 35, 0.2) 60%, transparent 100%);
+}
+.dest-banner-text {
+  position: absolute;
+  left: 18px;
+  bottom: 14px;
+  z-index: 1;
+  color: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+}
+.dest-banner-text span { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #FF8B9D; }
+.dest-banner-text strong { font-family: var(--font-display); font-size: 32px; font-weight: 900; line-height: 1.05; }
+
+/* ---------- Reis-cutscene ---------- */
+.cutscene-card { animation: fadeUp 0.3s ease; }
+.cutscene-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.cutscene-vehicle { display: inline-block; animation: gentleBounce 0.9s ease-in-out infinite; }
+.cutscene-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.cs-stat {
+  background: var(--roc-bg);
+  border: 1px solid var(--roc-border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+}
+.cs-stat span { font-size: 12px; font-weight: 700; color: var(--roc-muted); }
+.cs-stat strong { font-family: var(--font-display); font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.cutscene-progress {
+  height: 10px;
+  margin-top: 12px;
+  border-radius: 99px;
+  background: var(--roc-bg);
+  border: 1px solid var(--roc-border);
+  overflow: hidden;
+}
+.cutscene-progress > div {
+  height: 100%;
+  width: 0;
+  background: repeating-linear-gradient(45deg, var(--roc-red), var(--roc-red) 10px, var(--roc-red-dark) 10px, var(--roc-red-dark) 20px);
+}
+.cutscene-flavor {
+  text-align: center;
+  font-weight: 700;
+  color: var(--roc-charcoal);
+  margin: 12px 0 0;
+  min-height: 1.5em;
+}
+.cutscene-flavor.pop { animation: fadeUp 0.35s ease; }
+.cutscene-arrive {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+.arrive-stamp {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(18px, 3vw, 26px);
+  color: var(--roc-red);
+  border: 4px solid var(--roc-red);
+  border-radius: 12px;
+  padding: 6px 18px;
+  transform: rotate(-3deg);
+  animation: stampIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: #FFFFFF;
+}
+
+/* ---------- Klimaatquiz ---------- */
+.quiz-card { animation: fadeUp 0.3s ease; }
+.quiz-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+.quiz-head .step-title { font-size: clamp(19px, 2.4vw, 25px); }
+.quiz-timer {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  flex: 0 0 64px;
+}
+.quiz-timer svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.qt-bg { fill: none; stroke: var(--roc-border); stroke-width: 5; }
+.qt-fg {
+  fill: none;
+  stroke: var(--roc-ink);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.2s;
+}
+.quiz-timer span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 20px;
+}
+.quiz-timer.urgent .qt-fg { stroke: var(--roc-red); }
+.quiz-timer.urgent span { color: var(--roc-red); animation: shakeCard 0.35s ease; }
+.quiz-options { margin-top: 16px; }
+.quiz-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 84px;
+  padding-right: 36px;
+}
+.quiz-letter {
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--roc-ink);
+  color: #FFFFFF;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+}
+.quiz-text { font-weight: 700; font-size: 15px; line-height: 1.35; }
+.quiz-option:disabled { cursor: default; transform: none; box-shadow: none; }
+.quiz-option:disabled:not(.is-correct):not(.is-wrong) { opacity: 0.55; }
+.quiz-option.is-correct { border-color: var(--eco-green); background: var(--eco-green-soft); animation: popCard 0.35s ease; }
+.quiz-option.is-correct .quiz-letter { background: var(--eco-green); }
+.quiz-option.is-wrong { border-color: var(--roc-red); background: var(--roc-red-soft); animation: shakeCard 0.35s ease; }
+.quiz-option.is-wrong .quiz-letter { background: var(--roc-red); }
+.quiz-feedback {
+  margin-top: 16px;
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  border-left: 6px solid var(--eco-green);
+  background: var(--eco-green-soft);
+  animation: fadeUp 0.3s ease;
+}
+.quiz-feedback.bad { border-left-color: var(--roc-red); background: var(--roc-red-soft); }
+.quiz-feedback p { margin: 6px 0 12px; }
+.quiz-verdict { font-family: var(--font-display); font-weight: 900; font-size: 18px; }
+
+/* ---------- Paspoort: cover, score, stempel ---------- */
+.passport-top.has-cover {
+  background-color: var(--roc-ink);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+.passport-rank-stamp.stamp-pending { opacity: 0; animation: none; }
+.passport-rank-stamp.stamp-in {
+  opacity: 1;
+  animation: stampSlam 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.15);
+}
+@keyframes stampSlam {
+  0% { transform: scale(3) rotate(-30deg); opacity: 0; }
+  60% { transform: scale(0.9) rotate(-8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-10deg); opacity: 1; }
+}
+.score-hero {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--roc-ink);
+  color: #FFFFFF;
+  border-radius: var(--radius-md);
+  padding: 12px 16px;
+  border-left: 6px solid var(--eco-green);
+}
+.score-hero.is-fail { border-left-color: var(--roc-red); }
+.score-hero-label { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #94A3B8; }
+.score-hero-num {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.score-hero-num small { font-size: 16px; color: #94A3B8; }
+.score-hero-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.hof-chip, .quiz-chip {
+  font-size: 12px;
+  font-weight: 800;
+  border-radius: 99px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+.hof-chip { background: var(--roc-red); }
+.passport-badges {
+  margin-top: 18px;
+  border-top: 1px solid var(--roc-border);
+  padding-top: 16px;
+}
+
+/* ---------- Badges ---------- */
+.count-chip {
+  display: inline-block;
+  font-size: 14px;
+  vertical-align: middle;
+  background: var(--roc-red);
+  color: #FFFFFF;
+  padding: 2px 10px;
+  border-radius: 99px;
+  margin-left: 6px;
+}
+.badge-progress {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--roc-bg);
+  border: 1px solid var(--roc-border);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.badge-progress > div { height: 100%; background: linear-gradient(90deg, var(--roc-red), var(--fun-amber)); }
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+}
+.badge-tile {
+  position: relative;
+  border: 2px solid var(--roc-border);
+  border-radius: 12px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: #FFFFFF;
+}
+.badge-tile strong { font-family: var(--font-display); font-size: 12px; font-weight: 800; line-height: 1.2; }
+.badge-tile small { font-size: 10.5px; color: var(--roc-muted); line-height: 1.25; }
+.badge-emoji { font-size: 26px; line-height: 1.2; }
+.badge-tile.locked { background: var(--roc-bg); border-style: dashed; }
+.badge-tile.locked .badge-emoji { filter: grayscale(1); opacity: 0.55; }
+.badge-tile.locked strong { color: var(--roc-muted); }
+.badge-tile.unlocked { border-color: var(--roc-ink); }
+.badge-tile.earned-now { border-color: var(--roc-red); box-shadow: 0 4px 0 var(--roc-red); }
+.badge-tile.is-new { animation: badgePop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both; animation-delay: 1.6s; }
+.badge-new {
+  position: absolute;
+  top: -9px;
+  right: -6px;
+  background: var(--roc-red);
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 6px;
+  transform: rotate(6deg);
+}
+@keyframes badgePop {
+  0% { transform: scale(0.6); opacity: 0.2; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* ---------- Hall of Fame / Trofeeënkamer ---------- */
+.trophy-room {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 22px;
+}
+.hof-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.hof-list li {
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--roc-bg);
+  border: 1px solid var(--roc-border);
+}
+.hof-list li:first-child { background: #FFF7E0; border-color: #F3D88A; }
+.hof-list li.me { border: 2px solid var(--roc-red); }
+.hof-pos { font-family: var(--font-display); font-weight: 900; font-size: 16px; text-align: center; }
+.hof-name { font-weight: 800; font-size: 14px; display: flex; flex-direction: column; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hof-name small { font-weight: 600; font-size: 11px; color: var(--roc-muted); }
+.hof-rank { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-family: var(--font-display); font-weight: 900; font-size: 12px; }
+.hof-score { font-family: var(--font-display); font-weight: 900; font-size: 16px; font-variant-numeric: tabular-nums; }
+.hof-empty { color: var(--roc-muted); font-size: 14px; margin: 0; padding: 14px; border: 2px dashed var(--roc-border); border-radius: 12px; text-align: center; }
+
+kbd {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--roc-ink);
+  color: #FFFFFF;
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+
+@media (max-width: 920px) {
+  .trophy-room { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 640px) {
+  .cutscene-stats { grid-template-columns: 1fr; }
+  .cs-stat { flex-direction: row; justify-content: space-between; align-items: center; }
+  .quiz-head { flex-direction: column-reverse; }
+  .hero-visual img { height: 160px; }
+  .score-hero-side { align-items: flex-start; }
+  .dest-banner { height: 120px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-route-path, .map-pin-pulse, .map-hub-pulse, .cutscene-vehicle { animation: none !important; }
+}

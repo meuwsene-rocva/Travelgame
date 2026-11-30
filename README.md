@@ -5,7 +5,11 @@ Een interactieve HTML5 duurzaamheids- en budgetgame in de huisstijl van het **RO
 ## Functies
 - **ROC van Amsterdam huisstijl** (`#ED1A3B` rood, `#1A1D23` antraciet, helder wit & Amsterdamse `×××`-signatuur).
 - **4 Live Meters:** Budget (€5.000), Aardes / CO₂ (4,0), Dooms Clock (24 vakantiedagen) en Belevenis-punten.
-- **Interactieve Wereldkaart (SVG):** Klikbare bestemmingen (**Texel, Berlijn, Bangkok, Tanzania, Rio de Janeiro, Dubai**) met geanimeerde routes en reizend vervoermiddel + hondje.
+- **Echte wereldkaart (SVG, Natural Earth):** Klikbare bestemmingen (**Texel, Berlijn, Bangkok, Tanzania, Rio de Janeiro, Dubai**) met geanimeerde routes en reizend vervoermiddel + hondje.
+- **Reis-cutscene:** Na je vervoerskeuze vliegt/rijdt/fietst je voertuig live over de kaart, met optellende kosten, CO₂ en reistijd (overslaan kan).
+- **Klimaatquiz:** 2 snelle vragen per reis met timer, snelheidsbonus en korte uitleg (vragen aanpasbaar in `js/data.js`).
+- **14 badges + Hall of Fame:** Verzamel badges (zoals *Spoorvreter*, *Planet Saver*, *Beroofd…*) en strijd om de top-10 op het digibord.
+- **Illustraties per bestemming**, optellende eindscore met rang-stempel en **sneltoetsen 1–9** voor keuzekaarten.
 - **Missiekaarten / Persona's:** 6 reisdoelen (incl. Klassieke Vrije Reis) die strategie en herspeelbaarheid toevoegen.
 - **Dilemma's & Fase 3 Gamechangers:** Inclusief het *Hondje-dilemma*, 3D-flip Gamechanger-kaarten én een **Gamechanger Workshop** waarmee studenten/docenten eigen kaarten toevoegen en via een link kunnen delen in Canvas.
 - **De RED Button:** Echte *push-your-luck* gok-mechaniek met draaischijf (gratis lokale gids vs. risico op beroving).
@@ -43,4 +47,17 @@ Open een Canvas-pagina of opdracht, klik rechtsonder op de HTML-editor (`</>`), 
 ---
 
 ## Prijzen, CO₂ of teksten aanpassen
-Alle tabellen uit `Keuzemogelijkheden DEF.docx`, missiekaarten en standaard Gamechangers staan overzichtelijk in [`js/data.js`](js/data.js). Aanpassingen worden na een commit direct zichtbaar op GitHub Pages en in Canvas.
+Alle tabellen uit `Keuzemogelijkheden DEF.docx`, missiekaarten, standaard Gamechangers, quizvragen (`quiz`) en badges (`achievements`) staan overzichtelijk in [`js/data.js`](js/data.js). Aanpassingen worden na een commit direct zichtbaar op GitHub Pages en in Canvas.
+
+## Projectstructuur
+| Pad | Inhoud |
+|---|---|
+| `index.html` | Pagina, HUD en modals |
+| `css/style.css` | ROCvA huisstijl en alle componenten |
+| `js/data.js` | Alle spelinhoud (bestemmingen, prijzen, missies, quiz, badges) |
+| `js/game.js` | Spelverloop, schermen, scores, badges en Hall of Fame |
+| `js/map.js` + `js/world-path.js` | Wereldkaart (landvormen: Natural Earth, publiek domein) |
+| `js/audio.js` | Geluidseffecten (Web Audio, geen bestanden nodig) |
+| `assets/img/` | Bestemmingsillustraties (WebP) |
+
+> Badges en de Hall of Fame worden per browser opgeslagen (`localStorage`). Docenten kunnen ze wissen via **🎓 Canvas / Info → Spelregels**.

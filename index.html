@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23ED1A3B%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 text-anchor=%27middle%27 fill=%27white%27 font-family=%27Arial%27 font-weight=%27900%27%3E%C3%97%3C/text%3E%3C/svg%3E" />
 </head>
 <body>
   <canvas id="confetti-canvas" aria-hidden="true"></canvas>
@@ -264,7 +265,15 @@
             <li><strong>Dilemma's & Gamechangers:</strong> Onderweg kies je wat je met je hondje doet, trek je een onverwachte Gamechanger-kaart en beslis je over een lokale gids.</li>
             <li><strong>RED Button:</strong> Gokken op een gratis lokale gids die je extra dagen &amp; punten oplevert — met 35% risico op beroving!</li>
             <li><strong>Eindscore &amp; Rang:</strong> Alleen met positief budget (&ge; €0), positieve aardes (&gt; 0) en tijd over (&gt; 0 dagen) haal je een geldige reis. Het halen van je Missiekaart levert grote bonuspunten op voor rang <strong>S</strong>!</li>
+            <li><strong>Reis-cutscene:</strong> Na het kiezen van vervoer (en het hondje-dilemma) zie je je reis live over de echte wereldkaart vliegen/rijden, inclusief kosten, CO₂ en reistijd.</li>
+            <li><strong>Klimaatquiz:</strong> 2 snelle vragen (12 sec. per vraag). Goed = +€100 &amp; +8 Belevenis, binnen 4 sec. = extra snelheidsbonus. Na elke vraag volgt een korte uitleg.</li>
+            <li><strong>Badges &amp; Hall of Fame:</strong> 14 badges om te verzamelen (bijv. <em>Spoorvreter</em>, <em>Planet Saver</em>, <em>Beroofd…</em>) en een top-10 per apparaat/browser. Handig voor een klassikale competitie op het digibord.</li>
+            <li><strong>Sneltoetsen:</strong> Gebruik de toetsen <kbd>1</kbd>–<kbd>9</kbd> om keuzekaarten te kiezen.</li>
           </ul>
+          <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+            <button id="btn-reset-hof" type="button" class="btn-ghost-danger">🗑️ Wis Hall of Fame</button>
+            <button id="btn-reset-badges" type="button" class="btn-ghost-danger">🗑️ Wis badges</button>
+          </div>
         </div>
 
         <div id="tab-tables" class="tab-content">
@@ -279,6 +288,7 @@
 
   <script src="js/data.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/world-path.js"></script>
   <script src="js/map.js"></script>
   <script src="js/game.js"></script>
 </body>

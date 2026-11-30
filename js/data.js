@@ -25,6 +25,7 @@ window.GAME_DATA = {
   destinations: [
     {
       id: 'texel',
+      image: 'assets/img/dest-texel.webp',
       name: 'Texel',
       country: 'Nederland',
       region: 'NL',
@@ -90,6 +91,7 @@ window.GAME_DATA = {
     },
     {
       id: 'berlijn',
+      image: 'assets/img/dest-berlijn.webp',
       name: 'Berlijn',
       country: 'Duitsland',
       region: 'EU',
@@ -169,6 +171,7 @@ window.GAME_DATA = {
     },
     {
       id: 'bangkok',
+      image: 'assets/img/dest-bangkok.webp',
       name: 'Bangkok',
       country: 'Thailand',
       region: 'WORLD',
@@ -234,6 +237,7 @@ window.GAME_DATA = {
     },
     {
       id: 'tanzania',
+      image: 'assets/img/dest-tanzania.webp',
       name: 'Tanzania',
       country: 'Oost-Afrika',
       region: 'WORLD',
@@ -299,6 +303,7 @@ window.GAME_DATA = {
     },
     {
       id: 'rio',
+      image: 'assets/img/dest-rio.webp',
       name: 'Rio de Janeiro',
       country: 'Brazilië',
       region: 'WORLD',
@@ -364,6 +369,7 @@ window.GAME_DATA = {
     },
     {
       id: 'dubai',
+      image: 'assets/img/dest-dubai.webp',
       name: 'Dubai',
       country: 'V.A.E.',
       region: 'WORLD',
@@ -731,4 +737,110 @@ window.GAME_DATA = {
       emoji: '😬🧳🌤️'
     };
   }
+};
+
+/* =========================================================
+   KLIMAATQUIZ — per reis worden 2 willekeurige vragen getrokken.
+   answer = index van het juiste antwoord (opties worden in de game geschud).
+   ========================================================= */
+window.GAME_DATA.quiz = [
+  {
+    q: 'Welk vervoermiddel stoot per persoon per kilometer het minst CO₂ uit (naast fietsen en lopen)?',
+    options: ['De trein', 'Alleen in een benzineauto', 'Het vliegtuig'],
+    answer: 0,
+    explain: 'Een elektrische trein in Europa stoot per km tot wel 80–90% minder CO₂ uit dan een vliegtuig.'
+  },
+  {
+    q: 'Waarom is een vlucht mét tussenstop vaak slechter voor het klimaat dan een directe vlucht?',
+    options: ['Extra opstijgen en landen kost heel veel brandstof', 'Het vliegtuig vliegt dan hoger', 'Er zitten meer passagiers in'],
+    answer: 0,
+    explain: 'Opstijgen is het meest brandstofslurpende deel van een vlucht. Twee keer opstijgen = extra uitstoot.'
+  },
+  {
+    q: 'Wat betekent het Green Key-keurmerk bij een hotel?',
+    options: ['Het hotel werkt aantoonbaar duurzaam (energie, water, afval)', 'Je krijgt een groene sleutelkaart', 'Het hotel ligt midden in een park'],
+    answer: 0,
+    explain: 'Green Key is een internationaal keurmerk voor duurzame accommodaties. Daarom stoot het Luxe Eco-Hotel in de game weinig CO₂ uit.'
+  },
+  {
+    q: 'Waarom helpt een homestay of lokale gids de bestemming?',
+    options: ['Het geld blijft in de lokale economie', 'Het is altijd gratis', 'Je hoeft dan geen taal te spreken'],
+    answer: 0,
+    explain: 'Bij grote ketens verdwijnt veel geld naar het buitenland. Bij lokale ondernemers profiteren de bewoners zelf.'
+  },
+  {
+    q: 'Hoeveel procent van de wereldwijde CO₂-uitstoot komt ongeveer van de luchtvaart?',
+    options: ['Ongeveer 2,5%', 'Ongeveer 25%', 'Ongeveer 50%'],
+    answer: 0,
+    explain: 'Zo’n 2,5% van de CO₂ — maar door condensstrepen en andere effecten is de totale klimaatimpact van vliegen nog groter.'
+  },
+  {
+    q: 'Wat is “overtoerisme”?',
+    options: ['Zóveel toeristen op één plek dat bewoners en natuur er last van krijgen', 'Toeristen die langer blijven dan gepland', 'Reizen buiten het hoogseizoen'],
+    answer: 0,
+    explain: 'Denk aan Amsterdam, Venetië of Barcelona: drukte, hoge huren en vervuiling. Buiten het seizoen reizen helpt juist!'
+  },
+  {
+    q: 'Wat is beter voor het klimaat?',
+    options: ['Uitstoot vermijden (bijv. trein i.p.v. vliegen)', 'Uitstoot compenseren door bomen te laten planten', 'Ze zijn precies even goed'],
+    answer: 0,
+    explain: 'Compenseren is beter dan niets, maar een boom doet er jaren over om CO₂ op te nemen. Vermijden werkt direct.'
+  },
+  {
+    q: 'Welke kleine keuze bespaart op reis het meeste plastic afval?',
+    options: ['Een navulbare waterfles meenemen', 'Elke dag een nieuw flesje water kopen', 'Overal een rietje bij vragen'],
+    answer: 0,
+    explain: 'Een reiziger gebruikt al snel 2 flesjes per dag. In 2 weken scheelt een navulbare fles zo’n 28 plastic flessen!'
+  },
+  {
+    q: 'Wat is een groot voordeel van de nachttrein?',
+    options: ['Je reist én slaapt tegelijk: dat scheelt een hotelnacht en tijd', 'Hij is altijd sneller dan vliegen', 'Je mag geen bagage meenemen'],
+    answer: 0,
+    explain: 'Slapend reizen = geen verloren vakantiedag én geen hotelkosten. Nachttreinen rijden o.a. naar Berlijn, Wenen en Praag.'
+  },
+  {
+    q: 'Wat veroorzaakt bij een verre vakantie meestal de meeste CO₂-uitstoot?',
+    options: ['De vliegreis heen en terug', 'Het eten op de bestemming', 'De souvenirs'],
+    answer: 0,
+    explain: 'Bij verre reizen is de vlucht vaak meer dan 75% van de totale uitstoot van je vakantie.'
+  }
+];
+
+window.GAME_DATA.quizConfig = {
+  perRun: 2,          // aantal vragen per reis
+  seconds: 12,        // bedenktijd per vraag
+  fastSeconds: 4,     // binnen deze tijd = snelheidsbonus
+  rewardMoney: 100,
+  rewardFun: 8,
+  fastBonusFun: 4
+};
+
+/* =========================================================
+   BADGES / ACHIEVEMENTS — worden per browser opgeslagen (localStorage).
+   check(s) krijgt de eindsamenvatting van een reis.
+   ========================================================= */
+window.GAME_DATA.achievements = [
+  { id: 'train_lover', emoji: '🚆', title: 'Spoorvreter', desc: 'Reis met de trein naar je bestemming.', check: s => s.transportId === 'trein' },
+  { id: 'pedal_power', emoji: '🚲', title: 'Pedal Power', desc: 'Fiets naar je bestemming.', check: s => s.transportId === 'fiets' },
+  { id: 'globetrotter', emoji: '🌏', title: 'Globetrotter', desc: 'Maak een geldige reis buiten Europa.', check: s => s.valid && s.destRegion === 'WORLD' },
+  { id: 'dog_friend', emoji: '🐶', title: 'Beste Maatje', desc: 'Neem je hondje mee op reis.', check: s => s.dogWithMe },
+  { id: 'gambler', emoji: '🎲', title: 'Durfal', desc: 'Druk op de RED Button.', check: s => s.redType && s.redType !== 'skip' },
+  { id: 'jackpot', emoji: '🏆', title: 'Jackpot!', desc: 'Win de jackpot met de RED Button.', check: s => s.redType === 'win' },
+  { id: 'robbed', emoji: '🦹', title: 'Beroofd…', desc: 'Word beroofd door de “gratis” gids. Auw.', check: s => s.redType === 'lose' },
+  { id: 'budget_boss', emoji: '💶', title: 'Budget Boss', desc: 'Eindig een geldige reis met ≥ €2.000 over.', check: s => s.valid && s.budget >= 2000 },
+  { id: 'planet_saver', emoji: '🌍', title: 'Planet Saver', desc: 'Eindig met ≥ 3,0 aardes over.', check: s => s.earths >= 3.0 },
+  { id: 'quiz_master', emoji: '🧠', title: 'Quizmaster', desc: 'Beantwoord alle quizvragen goed.', check: s => s.quizTotal > 0 && s.quizCorrect === s.quizTotal },
+  { id: 'speedy', emoji: '⚡', title: 'Snelle Denker', desc: 'Geef binnen 4 seconden een goed quizantwoord.', check: s => s.quizFast > 0 },
+  { id: 'mission_done', emoji: '🎯', title: 'Missie Geslaagd', desc: 'Haal een missiekaart (niet Vrij Spel).', check: s => s.valid && s.missionDone && s.missionId !== 'freeplay' },
+  { id: 'rank_s', emoji: '👑', title: 'Legende', desc: 'Haal rang S.', check: s => s.rank === 'S' },
+  { id: 'game_over', emoji: '💀', title: 'Lesje Geleerd', desc: 'Ga een keer Game Over. Hoort erbij!', check: s => !s.valid }
+];
+
+/* Korte sfeerteksten tijdens de reis-cutscene, per vervoermiddel */
+window.GAME_DATA.travelFlavor = {
+  fiets: ['Kuiten branden, planeet juicht! 🦵🌍', 'Tegenwind? Gratis training!', 'Nul uitstoot, 100% uitzicht.'],
+  trein: ['Snacks, uitzicht en wifi 🚆', 'Even relaxen terwijl het landschap voorbij vliegt.', 'Groene kilometers maken!'],
+  deelauto: ['Roadtrip-playlist aan! 🎶', 'Samen rijden = uitstoot delen.', 'Even tanken… of laden?'],
+  vliegtuig_direct: ['Boarding completed ✈️', 'Turbulentie! Riemen vast…', 'Wolken onder je, CO₂ achter je.'],
+  vliegtuig_stop: ['Overstappen in een megavliegveld 🛬', 'Extra landing = extra uitstoot…', 'Rennen naar je aansluiting!']
 };
