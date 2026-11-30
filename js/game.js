@@ -2228,9 +2228,36 @@
     });
   }
 
+  function applyUrlPresets() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const mode = params.get('mode');
+      if (mode === 'solo' || mode === 'teams') appState.mode = mode;
+      const mission = params.get('mission');
+      if (mission && DATA.missions.some(m => m.id === mission)) {
+        appState.setup.missionId = mission;
+      }
+      const zone = params.get('zone');
+      if (zone && DEST_ZONES.some(z => z.id === zone)) {
+        appState.destZone = zone;
+      }
+      if (params.get('autostart') === '1') {
+        appState.currentTeamIndex = 0;
+        appState.teamResults = [];
+        appState.run = createFreshRun(0);
+        updateHud();
+        renderStep1Destination();
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   /* ---------- Boot ---------- */
   loadCustomGamechangers();
   initChrome();
   initKeyboard();
-  renderStartScreen();
+  if (!applyUrlPresets()) {
+    renderStartScreen();
+  }
 })();

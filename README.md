@@ -46,6 +46,16 @@ Open een Canvas-pagina of opdracht, klik rechtsonder op de HTML-editor (`</>`), 
 
 > **Tip voor docenten:** Heb je via de knop **🃏 Gamechangers** eigen klas-kaarten gemaakt? Klik in de Workshop op **🔗 Kopieer Canvas-link met eigen kaarten** en gebruik die URL als `src` in de iframe hierboven!
 
+### Handige URL-parameters voor gerichte Canvas-opdrachten
+Je kunt achter `https://meuwsene-rocva.github.io/Travelgame/` parameters meegeven om de game vooraf in te stellen:
+
+| Parameter | Opties | Effect |
+|---|---|---|
+| `mode` | `solo`, `teams` | Startscherm direct op Solo of 2 Teams |
+| `mission` | `influencer`, `eco_ninja`, `green_vip`, `culture_hunter`, `speedrunner`, `freeplay` | Selecteert vooraf de gekozen missiekaart |
+| `zone` | `near`, `europe`, `world` | Opent stap 1 op de tab *Dichtbij*, *Europa* of *Wereld* |
+| `autostart` | `1` | Slaat het startscherm over en opent direct de kaart |
+
 ---
 
 ## Prijzen, CO₂ of teksten aanpassen
