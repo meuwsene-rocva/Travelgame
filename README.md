@@ -5,11 +5,13 @@ Een interactieve HTML5 duurzaamheids- en budgetgame voor **MBO College Airport**
 ## Functies
 - **MBO College Airport-branding** met het college-logo en de rode huisstijl (`#ED1A3B` rood, `#1A1D23` antraciet, wit).
 - **4 Live Meters:** Budget (€5.000), Aardes / CO₂ (4,0), Dooms Clock (24 vakantiedagen) en Belevenis-punten.
-- **Echte wereldkaart (SVG, Natural Earth):** Klikbare bestemmingen (**Texel, Berlijn, Bangkok, Tanzania, Rio de Janeiro, Dubai**) met geanimeerde routes en reizend vervoermiddel + hondje.
+- **24 bestemmingen met filtertabs** — 🚲 *Dichtbij* (Texel, Maastricht, Ardennen, Londen, Berlijn), 🚆 *Europa* (Parijs, Barcelona, Rome, Praag, Wenen, Kopenhagen, Oostenrijkse Alpen, Noorse fjorden, IJsland) en ✈️ *Wereld* (Marrakesh, Dubai, Tanzania, Kaapstad, Bangkok, Bali, Tokio, Sydney, New York, Rio de Janeiro), plus een 🎲 *Verras me*-knop.
+- **Echte kaarten (SVG, Natural Earth)** in drie zoomniveaus (Nederland & buren, Europa, wereld) met klikbare pins, geanimeerde routes en reizend vervoermiddel + hondje.
+- De 6 originele bestemmingen gebruiken de exacte tabellen uit de spelopzet; de 18 extra bestemmingen hebben **geschatte waarden** op basis van afstand en prijsniveau (vrij aan te passen in `js/data.js`).
 - **Reis-cutscene:** Na je vervoerskeuze vliegt/rijdt/fietst je voertuig live over de kaart, met optellende kosten, CO₂ en reistijd (overslaan kan).
 - **Klimaatquiz:** 2 snelle vragen per reis met timer, snelheidsbonus en korte uitleg (vragen aanpasbaar in `js/data.js`).
 - **14 badges + Hall of Fame:** Verzamel badges (zoals *Spoorvreter*, *Planet Saver*, *Beroofd…*) en strijd om de top-10 op het digibord.
-- **Illustraties per bestemming**, optellende eindscore met rang-stempel en **sneltoetsen 1–9** voor keuzekaarten.
+- **Illustraties per bestemming**, optellende eindscore met rang-stempel en **sneltoetsen 1–9 (en 0)** voor keuzekaarten.
 - **Missiekaarten / Persona's:** 6 reisdoelen (incl. Klassieke Vrije Reis) die strategie en herspeelbaarheid toevoegen.
 - **Dilemma's & Fase 3 Gamechangers:** Inclusief het *Hondje-dilemma*, 3D-flip Gamechanger-kaarten én een **Gamechanger Workshop** waarmee studenten/docenten eigen kaarten toevoegen en via een link kunnen delen in Canvas.
 - **De RED Button:** Echte *push-your-luck* gok-mechaniek met draaischijf (gratis lokale gids vs. risico op beroving).
@@ -56,7 +58,7 @@ Alle tabellen uit `Keuzemogelijkheden DEF.docx`, missiekaarten, standaard Gamech
 | `css/style.css` | Huisstijl en alle componenten |
 | `js/data.js` | Alle spelinhoud (bestemmingen, prijzen, missies, quiz, badges) |
 | `js/game.js` | Spelverloop, schermen, scores, badges en Hall of Fame |
-| `js/map.js` + `js/world-path.js` | Wereldkaart (landvormen: Natural Earth, publiek domein) |
+| `js/map.js` + `js/world-path.js` | Kaarten in 3 weergaven: dichtbij / Europa / wereld (landvormen: Natural Earth, publiek domein) |
 | `js/audio.js` | Geluidseffecten (Web Audio, geen bestanden nodig) |
 | `assets/img/` | Bestemmingsillustraties (WebP) en MBO College Airport-logo |
 

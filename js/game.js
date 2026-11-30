@@ -459,8 +459,8 @@
             </p>
             <div class="hero-stats-row">
               <div class="hero-stat">
-                <strong>6 Bestemmingen</strong>
-                <span>Texel tot Rio &amp; Dubai</span>
+                <strong>${DATA.destinations.length} Bestemmingen</strong>
+                <span>Van Maastricht tot Tokio</span>
               </div>
               <div class="hero-stat">
                 <strong>Dilemma's &amp; Kaarten</strong>
@@ -614,10 +614,20 @@
   }
 
   /* ---------- STEP 1: BESTEMMING ---------- */
+  const DEST_ZONES = [
+    { id: 'near',   emoji: '🚲', label: 'Dichtbij', hint: 'NL & buren' },
+    { id: 'europe', emoji: '🚆', label: 'Europa',   hint: 'Treinafstand' },
+    { id: 'world',  emoji: '✈️', label: 'Wereld',   hint: 'Verre reizen' }
+  ];
+
   function renderStep1Destination() {
     const r = appState.run;
     r.step = 1;
     updateHud();
+
+    const zoneOf = MAP.zoneOf || (d => d.region === 'WORLD' ? 'world' : d.region === 'NL' ? 'near' : 'europe');
+    if (!DEST_ZONES.some(z => z.id === appState.destZone)) appState.destZone = 'near';
+    const countIn = zone => DATA.destinations.filter(d => zoneOf(d) === zone).length;
 
     const stage = $('#game-stage');
     stage.innerHTML = `
@@ -626,34 +636,26 @@
           <div>
             <span class="step-kicker">Stap 1 van 6 • Bestemming kiezen</span>
             <h2 class="step-title">Waar gaat de reis naartoe?</h2>
-            <p class="step-subtitle">Klik direct op een pin op de wereldkaart of kies een kaart hieronder. Let op je missie-eisen!</p>
+            <p class="step-subtitle">Kies eerst dichtbij, Europa of de wereld. Klik dan op een pin op de kaart of op een kaart hieronder. Let op je missie-eisen!</p>
           </div>
+        </div>
+        <div class="zone-bar">
+          <div class="zone-tabs" role="tablist" aria-label="Filter bestemmingen">
+            ${DEST_ZONES.map(z => `
+              <button type="button" class="zone-tab" role="tab" data-zone="${z.id}" aria-selected="false">
+                <span class="zone-tab-emoji">${z.emoji}</span>
+                <span class="zone-tab-text"><strong>${z.label}</strong><small>${z.hint}</small></span>
+                <span class="zone-tab-count">${countIn(z.id)}</span>
+              </button>
+            `).join('')}
+          </div>
+          <button type="button" class="btn-secondary btn-sm zone-random" id="btn-random-dest" title="Kies een willekeurige bestemming">🎲 Verras me</button>
         </div>
         <div id="map-slot"></div>
       </section>
 
       <section class="stage-card">
-        <div class="choices-grid">
-          ${DATA.destinations.map(d => {
-            const regionLabel = d.region === 'NL' ? 'Nederland' : d.region === 'EU' ? 'Europa' : 'Buiten Europa';
-            const tagCls = d.region === 'NL' ? 'eco' : d.region === 'EU' ? 'blue' : 'warn';
-            return `
-              <button type="button" class="choice-card has-media" data-dest="${d.id}">
-                ${d.image ? `<div class="choice-media" style="background-image:url('${d.image}')"><span class="choice-media-emoji">${d.emoji}</span></div>` : ''}
-                <div class="choice-card-top">
-                  <span class="choice-emoji">${d.emoji}</span>
-                  <span class="choice-tag ${tagCls}">${regionLabel}</span>
-                </div>
-                <h3 class="choice-title">${escapeHtml(d.name)} <small style="font-weight:600;color:var(--roc-muted)">(${escapeHtml(d.country)})</small></h3>
-                <p class="choice-desc">${escapeHtml(d.tagline)}</p>
-                <div class="choice-metrics">
-                  <span class="metric-pill fun">+${d.baseFun} ⭐ Belevenis</span>
-                  <span class="metric-pill">${d.transport.length} vervoersopties</span>
-                </div>
-              </button>
-            `;
-          }).join('')}
-        </div>
+        <div class="choices-grid" id="dest-grid" role="tabpanel"></div>
       </section>
     `;
 
@@ -669,15 +671,72 @@
       renderStep2Transport();
     };
 
-    MAP.render($('#map-slot', stage), {
-      selectedId: null,
-      interactive: true,
-      onSelect: selectDest
+    const renderCards = (zone) => {
+      const grid = $('#dest-grid', stage);
+      grid.innerHTML = DATA.destinations.filter(d => zoneOf(d) === zone).map(d => {
+        const regionLabel = d.region === 'NL' ? 'Nederland' : d.region === 'EU' ? 'Europa' : 'Buiten Europa';
+        const tagCls = d.region === 'NL' ? 'eco' : d.region === 'EU' ? 'blue' : 'warn';
+        return `
+          <button type="button" class="choice-card has-media" data-dest="${d.id}">
+            ${d.image ? `<div class="choice-media" style="background-image:url('${d.image}')"><span class="choice-media-emoji">${d.emoji}</span></div>` : ''}
+            <div class="choice-card-top">
+              <span class="choice-emoji">${d.emoji}</span>
+              <span class="choice-tag ${tagCls}">${regionLabel}</span>
+            </div>
+            <h3 class="choice-title">${escapeHtml(d.name)} <small style="font-weight:600;color:var(--roc-muted)">(${escapeHtml(d.country)})</small></h3>
+            <p class="choice-desc">${escapeHtml(d.tagline)}</p>
+            <div class="choice-metrics">
+              <span class="metric-pill fun">+${d.baseFun} ⭐ Belevenis</span>
+              <span class="metric-pill">${d.transport.length} vervoersopties</span>
+            </div>
+          </button>
+        `;
+      }).join('');
+      $$('.choice-card', grid).forEach(card => {
+        card.addEventListener('click', () => selectDest(card.dataset.dest));
+      });
+      decorateKeyHints();
+    };
+
+    const showZone = (zone) => {
+      appState.destZone = zone;
+      $$('.zone-tab', stage).forEach(tab => {
+        const on = tab.dataset.zone === zone;
+        tab.classList.toggle('active', on);
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      MAP.render($('#map-slot', stage), {
+        selectedId: null,
+        interactive: true,
+        view: zone,
+        onSelect: selectDest
+      });
+      renderCards(zone);
+    };
+
+    $$('.zone-tab', stage).forEach(tab => {
+      tab.addEventListener('click', () => {
+        if (tab.dataset.zone === appState.destZone) return;
+        AUDIO.flip();
+        showZone(tab.dataset.zone);
+      });
     });
 
-    $$('.choice-card', stage).forEach(card => {
-      card.addEventListener('click', () => selectDest(card.dataset.dest));
+    $('#btn-random-dest', stage).addEventListener('click', () => {
+      const pool = DATA.destinations;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      AUDIO.whoosh(0.4);
+      showZone(zoneOf(pick));
+      const card = $(`.choice-card[data-dest="${pick.id}"]`, stage);
+      if (card) {
+        card.classList.add('random-pick');
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const pin = $(`.map-pin-group[data-dest-id="${pick.id}"]`, stage);
+      if (pin) pin.classList.add('random-pick');
     });
+
+    showZone(appState.destZone);
   }
 
   /* ---------- STEP 2: VERVOER ---------- */
@@ -2134,7 +2193,7 @@
   function decorateKeyHints() {
     const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
     cards.forEach((card, i) => {
-      if (i > 8) return;
+      if (i > 9) return; // 1-9 en 0 voor de 10e kaart
       let hint = card.querySelector(':scope > .key-hint');
       if (!hint) {
         hint = document.createElement('span');
@@ -2142,7 +2201,7 @@
         hint.setAttribute('aria-hidden', 'true');
         card.appendChild(hint);
       }
-      hint.textContent = String(i + 1);
+      hint.textContent = String((i + 1) % 10);
     });
   }
 
@@ -2158,9 +2217,9 @@
       const tag = (e.target && e.target.tagName) || '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target && e.target.isContentEditable)) return;
       if ($$('.modal-backdrop').some(m => !m.classList.contains('hidden'))) return;
-      if (!/^[1-9]$/.test(e.key)) return;
+      if (!/^[0-9]$/.test(e.key)) return;
       const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
-      const card = cards[Number(e.key) - 1];
+      const card = cards[e.key === '0' ? 9 : Number(e.key) - 1];
       if (card) {
         e.preventDefault();
         card.classList.add('key-pressed');
