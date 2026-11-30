@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reisbureau van de Toekomst — ROC van Amsterdam</title>
+  <meta name="description" content="Interactieve duurzaamheids- en budgetgame van het ROC van Amsterdam. Plan de slimste reis binnen €5.000, 4 aardes en 21 dagen!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div id="app" class="app-shell">
+    <!-- ROC van Amsterdam Top Bar -->
+    <header class="roc-header">
+      <div class="roc-brand">
+        <div class="roc-mark" aria-hidden="true">
+          <span class="roc-mark-x">×</span>
+          <span class="roc-mark-x">×</span>
+          <span class="roc-mark-x">×</span>
+        </div>
+        <div class="roc-brand-text">
+          <span class="roc-org">ROC van Amsterdam</span>
+          <h1 class="roc-title">Reisbureau van de Toekomst</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-gamechangers" class="icon-btn" type="button" title="Eigen Gamechangers beheren">
+          <span class="btn-emoji" aria-hidden="true">🃏</span>
+          <span class="btn-label">Gamechangers</span>
+          <span id="custom-gc-badge" class="mini-badge hidden">0</span>
+        </button>
+        <button id="btn-teacher" class="icon-btn" type="button" title="Docent & Canvas Embed info">
+          <span class="btn-emoji" aria-hidden="true">🎓</span>
+          <span class="btn-label">Canvas / Info</span>
+        </button>
+        <button id="btn-sound" class="icon-btn icon-only" type="button" title="Geluid aan/uit" aria-label="Geluid aan of uit">
+          <span id="sound-icon" aria-hidden="true">🔊</span>
+        </button>
+        <button id="btn-fullscreen" class="icon-btn icon-only" type="button" title="Volledig scherm" aria-label="Volledig scherm">
+          <span aria-hidden="true">⛶</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Game HUD (shown during gameplay) -->
+    <section id="game-hud" class="game-hud hidden" aria-label="Spelstatus">
+      <div class="hud-top-row">
+        <div class="hud-player-chip">
+          <span id="hud-avatar" class="hud-avatar">🎒</span>
+          <div>
+            <div id="hud-player-name" class="hud-player-name">Team 1</div>
+            <div id="hud-dog-tag" class="hud-dog-tag">🐶 met Bowie</div>
+          </div>
+        </div>
+
+        <nav id="step-stepper" class="step-stepper" aria-label="Reisstappen">
+          <span class="step-pill" data-step="1">1. Bestemming</span>
+          <span class="step-pill" data-step="2">2. Vervoer</span>
+          <span class="step-pill" data-step="3">3. Verblijf</span>
+          <span class="step-pill" data-step="4">4. Vermaak</span>
+          <span class="step-pill" data-step="5">5. RED Button</span>
+          <span class="step-pill" data-step="6">6. Paspoort</span>
+        </nav>
+
+        <button id="btn-restart-inline" class="btn-ghost-sm" type="button" title="Terug naar start">↺ Start</button>
+      </div>
+
+      <div class="hud-meters">
+        <!-- Budget Meter -->
+        <div class="meter-card" id="meter-budget-card">
+          <div class="meter-head">
+            <span class="meter-label">💶 Budget</span>
+            <span id="hud-budget-val" class="meter-value">€5.000</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-budget-bar" class="meter-fill fill-budget" style="width: 100%"></div>
+          </div>
+          <div id="delta-budget" class="floating-delta"></div>
+        </div>
+
+        <!-- CO2 / Aardes Meter -->
+        <div class="meter-card" id="meter-co2-card">
+          <div class="meter-head">
+            <span class="meter-label">🌍 Aardes over</span>
+            <span id="hud-co2-val" class="meter-value">4,00 / 4,0</span>
+          </div>
+          <div id="hud-earths" class="earths-visual" aria-hidden="true"></div>
+          <div id="delta-co2" class="floating-delta"></div>
+        </div>
+
+        <!-- Dooms Clock / Tijd Meter -->
+        <div class="meter-card" id="meter-time-card">
+          <div class="meter-head">
+            <span class="meter-label">⏱️ Dooms Clock</span>
+            <span id="hud-time-val" class="meter-value">24,0 dagen</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-time-bar" class="meter-fill fill-time" style="width: 100%"></div>
+          </div>
+          <div id="delta-time" class="floating-delta"></div>
+        </div>
+
+        <!-- Fun / Belevenis Meter -->
+        <div class="meter-card" id="meter-fun-card">
+          <div class="meter-head">
+            <span class="meter-label">⭐ Belevenis</span>
+            <span id="hud-fun-val" class="meter-value">0 pt</span>
+          </div>
+          <div class="meter-track">
+            <div id="hud-fun-bar" class="meter-fill fill-fun" style="width: 0%"></div>
+          </div>
+          <div id="delta-fun" class="floating-delta"></div>
+        </div>
+      </div>
+
+      <!-- Active Mission Strip -->
+      <div id="hud-mission-strip" class="hud-mission-strip">
+        <span class="mission-tag">🎯 MISSIE</span>
+        <span id="hud-mission-title" class="mission-title-text">De Wereld-Influencer</span>
+        <span id="hud-mission-reqs" class="mission-reqs"></span>
+      </div>
+    </section>
+
+    <!-- Main Dynamic Stage -->
+    <main id="game-stage" class="game-stage">
+      <!-- Rendered dynamically by js/game.js -->
+    </main>
+
+    <!-- Subtle Footer -->
+    <footer class="roc-footer">
+      <span>ROC van Amsterdam • Reisbureau van de Toekomst</span>
+      <span class="footer-sep">•</span>
+      <span>Budget €5.000 · 4,0 Aardes · 24 Dagen</span>
+    </footer>
+  </div>
+
+  <!-- Modal: Gamechanger Workshop -->
+  <div id="modal-gc" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-gc-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">Fase 3 Bonusfunctie</span>
+          <h2 id="modal-gc-title">🃏 Gamechanger Workshop</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-gc" type="button" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Maak je eigen <strong>Gamechangers</strong> met positieve of negatieve effecten op geld, aardes, tijd en belevenis.
+          Zelfgemaakte kaarten worden direct in het spel geschud én kun je via een link delen in Canvas!
+        </p>
+
+        <form id="gc-form" class="gc-form">
+          <div class="form-grid">
+            <label class="field">
+              <span>Titel van je Gamechanger *</span>
+              <input id="gc-title" type="text" maxlength="48" required placeholder="Bijv. Korting met Studentenkaart" />
+            </label>
+            <label class="field">
+              <span>Icoon / Emoji</span>
+              <select id="gc-icon">
+                <option value="⚡">⚡ Verrassing</option>
+                <option value="🚆">🚆 Vervoer</option>
+                <option value="🌱">🌱 Duurzaam</option>
+                <option value="💸">💸 Geld</option>
+                <option value="🌪️">🌪️ Weer</option>
+                <option value="🐶">🐶 Hondje</option>
+                <option value="🎉">🎉 Feest</option>
+                <option value="🚨">🚨 Alert</option>
+              </select>
+            </label>
+          </div>
+          <label class="field">
+            <span>Verhaal / Gebeurtenis *</span>
+            <textarea id="gc-desc" rows="2" maxlength="160" required placeholder="Bijv. Je laat je ROCvA-pas zien en krijgt korting op lokale eco-excursies!"></textarea>
+          </label>
+          <div class="form-grid-4">
+            <label class="field">
+              <span>Budget (€)</span>
+              <input id="gc-money" type="number" step="50" min="-2000" max="2000" value="250" />
+              <small>+ is winst, - is kosten</small>
+            </label>
+            <label class="field">
+              <span>Aardes (CO₂)</span>
+              <input id="gc-co2" type="number" step="0.25" min="-2" max="2" value="0.25" />
+              <small>+ is groener, - is vervuiling</small>
+            </label>
+            <label class="field">
+              <span>Tijd (dagen)</span>
+              <input id="gc-time" type="number" step="0.5" min="-7" max="7" value="0" />
+              <small>+ is tijdwinst, - is vertraging</small>
+            </label>
+            <label class="field">
+              <span>Belevenis (pt)</span>
+              <input id="gc-fun" type="number" step="5" min="-30" max="40" value="15" />
+              <small>Extra fun-punten</small>
+            </label>
+          </div>
+          <div class="gc-form-actions">
+            <button type="submit" class="btn-primary">+ Toevoegen aan speldeck</button>
+            <button id="btn-share-gc" type="button" class="btn-secondary">🔗 Kopieer Canvas-link met eigen kaarten</button>
+          </div>
+        </form>
+
+        <div class="gc-list-section">
+          <div class="gc-list-head">
+            <h3>Actieve eigen Gamechangers (<span id="gc-count">0</span>)</h3>
+            <button id="btn-clear-gc" type="button" class="btn-ghost-danger">Alles wissen</button>
+          </div>
+          <div id="gc-custom-list" class="gc-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Teacher / Canvas LMS Embed & Data Reference -->
+  <div id="modal-teacher" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-teacher-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">ROC van Amsterdam • Docententool</span>
+          <h2 id="modal-teacher-title">🎓 Canvas LMS Embed & Spelregels</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-teacher" type="button" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="info-tabs">
+          <button class="info-tab active" data-tab="tab-canvas" type="button">Canvas Embed</button>
+          <button class="info-tab" data-tab="tab-rules" type="button">Spelregels & Scoring</button>
+          <button class="info-tab" data-tab="tab-tables" type="button">Data-tabellen</button>
+        </div>
+
+        <div id="tab-canvas" class="tab-content active">
+          <p>Plak onderstaande HTML-code in de <strong>HTML-editor (&lt;/&gt;)</strong> van een Canvas-pagina of opdracht nadat GitHub Pages is ingeschakeld voor <code>meuwsene-rocva/Travelgame</code>:</p>
+          <div class="code-box">
+            <pre id="canvas-embed-code">&lt;iframe
+  src="https://meuwsene-rocva.github.io/Travelgame/"
+  title="Reisbureau van de Toekomst — ROC van Amsterdam"
+  width="100%"
+  height="820"
+  style="border: 1px solid #e2e5ea; border-radius: 14px; background: #f4f5f7;"
+  allow="fullscreen"
+  allowfullscreen&gt;
+&lt;/iframe&gt;</pre>
+            <button id="btn-copy-embed" class="btn-primary btn-sm" type="button">📋 Kopieer embedcode</button>
+          </div>
+          <ul class="clean-list">
+            <li><strong>Solo in Canvas:</strong> Studenten spelen individueel, voltooien hun missie en klikken op <em>"Kopieer Canvas-rapport"</em> of downloaden hun Reispaspoort om in te leveren.</li>
+            <li><strong>Klassikaal (Digibord):</strong> Kies <strong>2 Teams</strong> op het startscherm en klik rechtsboven op <code>⛶</code> voor volledig scherm.</li>
+            <li><strong>Eigen prijzen of CO₂ aanpassen?</strong> Alle tabellen staan overzichtelijk in <code>js/data.js</code>.</li>
+          </ul>
+        </div>
+
+        <div id="tab-rules" class="tab-content">
+          <ul class="clean-list">
+            <li><strong>Startwaarden:</strong> €5.000 budget, 4,0 aardes (CO₂-ruimte), 24 vakantiedagen op de Dooms Clock en 0 Belevenis-punten.</li>
+            <li><strong>Dooms Clock & Duurzaamheid:</strong> Je reistijd gaat direct van je 24 dagen af. Hoge CO₂-uitstoot versnelt bovendien de klimaatklok; groen reizen levert juist bonustijd op!</li>
+            <li><strong>Berlijn + Fiets regel:</strong> Zoals in <em>Keuzemogelijkheden DEF</em> kost 7 dagen fietsen naar Berlijn meer tijd, maar verlaagt het de verblijfskosten ter plekke aanzienlijk.</li>
+            <li><strong>Dilemma's & Gamechangers:</strong> Onderweg kies je wat je met je hondje doet, trek je een onverwachte Gamechanger-kaart en beslis je over een lokale gids.</li>
+            <li><strong>RED Button:</strong> Gokken op een gratis lokale gids die je extra dagen &amp; punten oplevert — met 35% risico op beroving!</li>
+            <li><strong>Eindscore &amp; Rang:</strong> Alleen met positief budget (&ge; €0), positieve aardes (&gt; 0) en tijd over (&gt; 0 dagen) haal je een geldige reis. Het halen van je Missiekaart levert grote bonuspunten op voor rang <strong>S</strong>!</li>
+          </ul>
+        </div>
+
+        <div id="tab-tables" class="tab-content">
+          <div id="teacher-tables-container" class="tables-scroll"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
