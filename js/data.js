@@ -588,7 +588,7 @@ window.GAME_DATA = {
     {
       id: 'gc_roc_grant',
       icon: '🌱',
-      title: 'ROCvA Duurzaamheidsbonus',
+      title: 'College Airport Duurzaamheidsbonus',
       desc: 'Jouw bewuste reisplan valt op! Je krijgt een groene stimuleringskorting én extra inspiratie.',
       money: 350,
       co2: 0.25,
@@ -708,7 +708,7 @@ window.GAME_DATA = {
     if (rank === 'S') {
       return {
         title: missionDone ? 'Certified Eco-Legend 🏆' : 'Stonks! Planeet & Budget Gered 📈',
-        subtitle: 'Topscore! Duurzaam, slim met geld én een onvergetelijke reis. Het ROC van Amsterdam is trots!',
+        subtitle: 'Topscore! Duurzaam, slim met geld én een onvergetelijke reis. MBO College Airport is trots!',
         bg: '#0B3B2C',
         accent: '#00A66C',
         topText: 'GELD OVER + AARDE GERED:',

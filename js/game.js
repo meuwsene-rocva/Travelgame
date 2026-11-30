@@ -451,7 +451,7 @@
       <section class="stage-card">
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="hero-kicker">× ROC van Amsterdam • MBO College Airport • Duurzaamheidsgame</div>
+            <div class="hero-kicker">✈ MBO College Airport • Duurzaamheidsgame</div>
             <h2 class="hero-heading">Plan de slimste reis — <span>red je budget én de planeet.</span></h2>
             <p class="hero-sub">
               Jij start met <strong>€5.000</strong>, <strong>4,0 aardes</strong> aan CO₂-ruimte en <strong>24 dagen</strong> op de Dooms Clock.
@@ -1056,7 +1056,7 @@
           <div class="gc-deck-wrap">
             <div id="gc-card" class="gc-flip-card" role="button" tabindex="0" aria-label="Klik om Gamechanger om te draaien">
               <div class="gc-face gc-front">
-                <span class="gc-front-badge">ROCvA Gamechanger</span>
+                <span class="gc-front-badge">Airport Gamechanger</span>
                 <div class="gc-front-icon">🃏</div>
                 <strong style="font-family:var(--font-display);font-size:18px;">KLIK OM TE TREKKEN</strong>
                 <span style="font-size:12px;opacity:0.8;">Positief of negatief effect op geld, CO₂ &amp; tijd</span>
@@ -1498,7 +1498,7 @@
     for (let i = 0; i < codeSeed.length; i++) {
       hash = ((hash << 5) - hash + codeSeed.charCodeAt(i)) | 0;
     }
-    const verifyCode = 'ROCVA-' + Math.abs(hash).toString(36).toUpperCase().slice(0, 6);
+    const verifyCode = 'MCA-' + Math.abs(hash).toString(36).toUpperCase().slice(0, 6);
 
     const summary = {
       playerName: r.playerName,
@@ -1564,7 +1564,7 @@
 
   function buildCanvasReportText(s) {
     return [
-      `=== ROC van Amsterdam — Reisbureau van de Toekomst ===`,
+      `=== MBO College Airport — Reisbureau van de Toekomst ===`,
       `Speler/Team: ${s.playerName} (Hondje: ${s.dogName}${s.dogWithMe ? ' — mee op reis' : ' — in hondenhotel'})`,
       `Missie: ${s.missionTitle} (${s.missionDone ? 'GEHAALD' : 'NIET GEHAALD'})`,
       `Keuzes: ${s.destination} | ${s.transport} | ${s.stay} | ${s.entertainment}`,
@@ -1589,38 +1589,28 @@
     ctx.fillStyle = '#FFFFFF';
     ctx.fillRect(0, 0, 960, 560);
 
-    // ROCvA Top banner
+    // Top banner
     ctx.fillStyle = '#1A1D23';
     ctx.fillRect(0, 0, 960, 108);
     ctx.fillStyle = '#ED1A3B';
     ctx.fillRect(0, 104, 960, 8);
 
-    // XXX block
-    ctx.fillStyle = '#ED1A3B';
-    ctx.fillRect(32, 22, 46, 62);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 18px Montserrat, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('×', 55, 42);
-    ctx.fillText('×', 55, 59);
-    ctx.fillText('×', 55, 76);
+    // MBO College Airport logo (vooraf geladen)
+    if (collegeLogo.complete && collegeLogo.naturalWidth) {
+      ctx.drawImage(collegeLogo, 26, 20, 64, 64);
+    }
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ED1A3B';
     ctx.font = '800 14px Montserrat, sans-serif';
-    ctx.fillText('ROC VAN AMSTERDAM • MBO COLLEGE AIRPORT • REISPASPOORT', 96, 44);
+    ctx.fillText('MBO COLLEGE AIRPORT • REISPASPOORT', 96, 44);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '900 28px Montserrat, sans-serif';
     ctx.fillText(`${s.playerName}  →  ${s.destination}`, 96, 80);
 
-    // MBO College Airport logo (vooraf geladen)
-    if (collegeLogo.complete && collegeLogo.naturalWidth) {
-      ctx.drawImage(collegeLogo, 752, 18, 72, 72);
-    }
-
     // Rank Stamp
     ctx.save();
-    ctx.translate(880, 56);
+    ctx.translate(860, 56);
     ctx.rotate(-0.14);
     ctx.fillStyle = s.valid ? '#00A66C' : '#ED1A3B';
     ctx.beginPath();
@@ -1676,10 +1666,10 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#5C6470';
     ctx.font = '600 13px sans-serif';
-    ctx.fillText('Reisbureau van de Toekomst — ROC van Amsterdam • MBO College Airport', 32, 515);
+    ctx.fillText('Reisbureau van de Toekomst — MBO College Airport', 32, 515);
 
     const link = document.createElement('a');
-    link.download = `ROCvA-Reispaspoort-${s.playerName.replace(/\s+/g, '-')}.png`;
+    link.download = `MCA-Reispaspoort-${s.playerName.replace(/\s+/g, '-')}.png`;
     link.href = c.toDataURL('image/png');
     link.click();
     showToast('📥 Reispaspoort gedownload als PNG!');
@@ -1697,13 +1687,13 @@
           <div class="passport-book">
             <div class="passport-top ${s.destImage ? 'has-cover' : ''}" ${s.destImage ? `style="background-image:linear-gradient(90deg, rgba(26,29,35,0.94) 0%, rgba(26,29,35,0.72) 55%, rgba(26,29,35,0.35) 100%), url('${s.destImage}')"` : ''}>
               <div class="passport-top-left">
+                <img class="passport-college-logo" src="assets/img/mbo-college-airport.png" alt="MBO College Airport" />
                 <span style="font-size:28px;">${s.avatar}</span>
                 <div>
-                  <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#FF8B9D;text-transform:uppercase;">ROCvA • MBO College Airport • Reispaspoort</div>
+                  <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#FF8B9D;text-transform:uppercase;">MBO College Airport • Reispaspoort</div>
                   <div style="font-family:var(--font-display);font-size:20px;font-weight:900;">${escapeHtml(s.playerName)} → ${escapeHtml(s.destination)}</div>
                 </div>
               </div>
-              <img class="passport-college-logo" src="assets/img/mbo-college-airport.png" alt="MBO College Airport" />
               <div id="rank-stamp" class="passport-rank-stamp rank-${s.rank} stamp-pending" title="Eindrang">${s.rank}</div>
             </div>
 
@@ -1890,7 +1880,7 @@
     const stage = $('#game-stage');
     stage.innerHTML = `
       <section class="stage-card" style="text-align:center;">
-        <span class="step-kicker">ROC van Amsterdam • Klasbattle Uitslag</span>
+        <span class="step-kicker">MBO College Airport • Klasbattle Uitslag</span>
         <h2 class="step-title" style="font-size:30px;">
           ${tie ? '🤝 Gelijkspel!' : `🏆 ${escapeHtml(t1Wins ? t1.playerName : t2.playerName)} wint de Reisbattle!`}
         </h2>

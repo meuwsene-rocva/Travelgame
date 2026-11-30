@@ -114,7 +114,7 @@ window.WorldMap = (function () {
            ${transportEmoji ? `<span>• ${transportEmoji}${dogIncluded ? ' 🐶' : ''}</span>` : ''}
          </div>`
       : `<div class="map-overlay-pill">
-           <span>🧭 Vertrekpunt: <strong>ROC van Amsterdam</strong> — klik op een bestemming op de kaart of hieronder</span>
+           <span>✈️ Vertrekpunt: <strong>MBO College Airport</strong> — klik op een bestemming op de kaart of hieronder</span>
          </div>`);
 
     const W = WM ? WM.width : 900;
@@ -144,8 +144,8 @@ window.WorldMap = (function () {
           <g aria-label="Startpunt Amsterdam" class="map-hub">
             <circle class="map-hub-pulse" cx="${AMSTERDAM.x}" cy="${AMSTERDAM.y}" r="9" />
             <circle cx="${AMSTERDAM.x}" cy="${AMSTERDAM.y}" r="6" fill="#1A1D23" stroke="#FFFFFF" stroke-width="2.5" />
-            <rect x="${AMSTERDAM.x - 40}" y="${AMSTERDAM.y + 10}" width="80" height="17" rx="5" fill="#1A1D23" />
-            <text x="${AMSTERDAM.x}" y="${AMSTERDAM.y + 22}" text-anchor="middle" fill="#FFFFFF" font-family="Montserrat, sans-serif" font-size="9.5" font-weight="800">× ROCvA AMS</text>
+            <rect x="${AMSTERDAM.x - 58}" y="${AMSTERDAM.y + 10}" width="116" height="17" rx="5" fill="#1A1D23" />
+            <text x="${AMSTERDAM.x}" y="${AMSTERDAM.y + 22}" text-anchor="middle" fill="#FFFFFF" font-family="Montserrat, sans-serif" font-size="9.5" font-weight="800">✈ MBO College Airport</text>
           </g>
 
           ${pinsHtml}
