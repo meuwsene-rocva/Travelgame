@@ -2496,3 +2496,26 @@ kbd {
 @media (prefers-reduced-motion: reduce) {
   .map-route-path, .map-pin-pulse, .map-hub-pulse, .cutscene-vehicle { animation: none !important; }
 }
+
+/* ---------- MBO College Airport co-branding ---------- */
+.college-logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  display: block;
+  box-shadow: 0 3px 0 var(--roc-red-dark);
+  margin-left: -6px;
+}
+.roc-org-sep { opacity: 0.5; margin: 0 2px; }
+.passport-college-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  margin-left: auto;
+  margin-right: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+}
+@media (max-width: 640px) {
+  .college-logo { width: 38px; height: 38px; }
+  .passport-college-logo { width: 38px; height: 38px; }
+}

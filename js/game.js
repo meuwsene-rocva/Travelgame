@@ -451,7 +451,7 @@
       <section class="stage-card">
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="hero-kicker">× ROC van Amsterdam • Interactieve Duurzaamheidsgame</div>
+            <div class="hero-kicker">× ROC van Amsterdam • MBO College Airport • Duurzaamheidsgame</div>
             <h2 class="hero-heading">Plan de slimste reis — <span>red je budget én de planeet.</span></h2>
             <p class="hero-sub">
               Jij start met <strong>€5.000</strong>, <strong>4,0 aardes</strong> aan CO₂-ruimte en <strong>24 dagen</strong> op de Dooms Clock.
@@ -1575,6 +1575,10 @@
     ].join('\n');
   }
 
+  // Logo vooraf laden zodat het in de PNG-download getekend kan worden
+  const collegeLogo = new Image();
+  collegeLogo.src = 'assets/img/mbo-college-airport.png';
+
   function downloadPassportPng(s) {
     const c = document.createElement('canvas');
     c.width = 960;
@@ -1604,14 +1608,19 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ED1A3B';
     ctx.font = '800 14px Montserrat, sans-serif';
-    ctx.fillText('ROC VAN AMSTERDAM • REISPASPOORT', 96, 44);
+    ctx.fillText('ROC VAN AMSTERDAM • MBO COLLEGE AIRPORT • REISPASPOORT', 96, 44);
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '900 28px Montserrat, sans-serif';
     ctx.fillText(`${s.playerName}  →  ${s.destination}`, 96, 80);
 
+    // MBO College Airport logo (vooraf geladen)
+    if (collegeLogo.complete && collegeLogo.naturalWidth) {
+      ctx.drawImage(collegeLogo, 752, 18, 72, 72);
+    }
+
     // Rank Stamp
     ctx.save();
-    ctx.translate(860, 56);
+    ctx.translate(880, 56);
     ctx.rotate(-0.14);
     ctx.fillStyle = s.valid ? '#00A66C' : '#ED1A3B';
     ctx.beginPath();
@@ -1667,7 +1676,7 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#5C6470';
     ctx.font = '600 13px sans-serif';
-    ctx.fillText('Reisbureau van de Toekomst — ROC van Amsterdam', 32, 515);
+    ctx.fillText('Reisbureau van de Toekomst — ROC van Amsterdam • MBO College Airport', 32, 515);
 
     const link = document.createElement('a');
     link.download = `ROCvA-Reispaspoort-${s.playerName.replace(/\s+/g, '-')}.png`;
@@ -1690,10 +1699,11 @@
               <div class="passport-top-left">
                 <span style="font-size:28px;">${s.avatar}</span>
                 <div>
-                  <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#FF8B9D;text-transform:uppercase;">ROC van Amsterdam • Reispaspoort</div>
+                  <div style="font-size:11px;font-weight:800;letter-spacing:0.08em;color:#FF8B9D;text-transform:uppercase;">ROCvA • MBO College Airport • Reispaspoort</div>
                   <div style="font-family:var(--font-display);font-size:20px;font-weight:900;">${escapeHtml(s.playerName)} → ${escapeHtml(s.destination)}</div>
                 </div>
               </div>
+              <img class="passport-college-logo" src="assets/img/mbo-college-airport.png" alt="MBO College Airport" />
               <div id="rank-stamp" class="passport-rank-stamp rank-${s.rank} stamp-pending" title="Eindrang">${s.rank}</div>
             </div>
 
