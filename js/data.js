@@ -9,7 +9,8 @@ window.GAME_DATA = {
     startBudget: 5000,      // €5.000 startbudget
     startEarths: 4.0,       // 4,0 aardes (CO2-ruimte)
     startDays: 24.0,        // 24 vakantiedagen op de Dooms Clock
-    maxFunDisplay: 100
+    maxFunDisplay: 100,
+    classicIds: ['texel', 'berlijn', 'bangkok', 'tanzania', 'rio', 'dubai']
   },
 
   avatars: [
@@ -1032,10 +1033,52 @@ window.GAME_DATA = {
         { id: 'posEarth', label: 'Aardes > 0', check: s => s.earths > 0 },
         { id: 'posTime', label: 'Tijd > 0 dagen', check: s => s.days > 0 }
       ]
+    },
+    {
+      id: 'client_family',
+      isClient: true,
+      emoji: '👨‍👩‍👧‍👦',
+      title: 'Balie: Jong Gezin',
+      difficulty: 'Balie-opdracht',
+      desc: 'Klant aan de balie: “We willen niet vliegen, niet in een tent en dichtbij of in Europa blijven. Houd ≥ €1.200 over!”',
+      reqs: [
+        { id: 'eu_near', label: 'Dichtbij / Europa', check: s => s.destination && s.destination.region !== 'WORLD' },
+        { id: 'nofly', label: 'Niet vliegen', check: s => s.transport && !s.transport.id.startsWith('vliegtuig') },
+        { id: 'nocamp', label: 'Geen camping', check: s => s.stay && s.stay.id !== 'camping' },
+        { id: 'budget1200', label: '≥ €1.200 over', check: s => s.budget >= 1200 }
+      ]
+    },
+    {
+      id: 'client_business',
+      isClient: true,
+      emoji: '💼',
+      title: 'Balie: Groene Zakenreiziger',
+      difficulty: 'Balie-opdracht',
+      desc: 'Klant aan de balie: “Ik moet buiten Nederland zijn binnen 1 dag reistijd, geen camping én ≥ 2,0 aardes over!”',
+      reqs: [
+        { id: 'abroad', label: 'Buiten Nederland', check: s => s.destination && s.destination.region !== 'NL' },
+        { id: 'fast', label: 'Reistijd ≤ 1 dag', check: s => s.transport && s.transport.days <= 1.0 },
+        { id: 'nocamp', label: 'Geen camping', check: s => s.stay && s.stay.id !== 'camping' },
+        { id: 'eco20', label: '≥ 2,0 Aardes over', check: s => s.earths >= 2.0 }
+      ]
+    },
+    {
+      id: 'client_backpacker',
+      isClient: true,
+      emoji: '🎒',
+      title: 'Balie: Budget-Backpacker',
+      difficulty: 'Balie-opdracht',
+      desc: 'Klant aan de balie: “Ik wil ver weg buiten Europa voor zo min mogelijk geld! Houd ≥ €2.200 over én ≥ 70 Belevenis.”',
+      reqs: [
+        { id: 'world', label: 'Buiten Europa', check: s => s.destination && s.destination.region === 'WORLD' },
+        { id: 'budget2200', label: '≥ €2.200 over', check: s => s.budget >= 2200 },
+        { id: 'fun70', label: '≥ 70 Belevenis', check: s => s.fun >= 70 }
+      ]
     }
   ],
 
-  /* Standaard Gamechangers (positief & negatief, aangevuld met custom kaarten uit Workshop) */
+  /* Standaard Gamechangers (positief & negatief, aangevuld met custom kaarten uit Workshop).
+     Optioneel veld when(run): kaart valt alleen als hij past bij het vervoer of de bestemming. */
   defaultGamechangers: [
     {
       id: 'gc_strike',
@@ -1045,7 +1088,8 @@ window.GAME_DATA = {
       money: -250,
       co2: -0.25,
       days: -2,
-      fun: -5
+      fun: -5,
+      when: r => !r.transport || r.transport.id !== 'fiets'
     },
     {
       id: 'gc_roc_grant',
@@ -1075,17 +1119,19 @@ window.GAME_DATA = {
       money: -200,
       co2: -0.5,
       days: -1.5,
-      fun: -5
+      fun: -5,
+      when: r => !r.destination || !['alpen', 'ijsland', 'noorwegen'].includes(r.destination.id)
     },
     {
       id: 'gc_luggage',
       icon: '🧳',
       title: 'Koffer Kwijt!',
-      desc: 'Je bagage is per ongeluk op een ander continent geland. Je moet snel nieuwe kleding kopen.',
+      desc: 'Je ruimbagage is per ongeluk met een andere vlucht meegegaan. Je moet snel noodkleding kopen.',
       money: -300,
       co2: -0.25,
       days: -1,
-      fun: -5
+      fun: -5,
+      when: r => r.transport && r.transport.id.startsWith('vliegtuig')
     },
     {
       id: 'gc_viral',
@@ -1116,6 +1162,50 @@ window.GAME_DATA = {
       co2: 0,
       days: -0.5,
       fun: 0
+    },
+    {
+      id: 'gc_schiphol_peak',
+      icon: '🛫',
+      title: 'Topdrukte op de Luchthaven',
+      desc: 'Rijen van 2 uur bij security! Je boekt last-minute fast-track om je vlucht te halen.',
+      money: -150,
+      co2: 0,
+      days: -0.5,
+      fun: -5,
+      when: r => r.transport && r.transport.id.startsWith('vliegtuig')
+    },
+    {
+      id: 'gc_train_delay',
+      icon: '🚂',
+      title: 'Internationale Aansluiting Gemist',
+      desc: 'Vertraging bij de grens, maar dankzij Europese treinrechten krijg je een deel terug én gratis koffie!',
+      money: 50,
+      co2: 0,
+      days: -1,
+      fun: -4,
+      when: r => r.transport && r.transport.id === 'trein'
+    },
+    {
+      id: 'gc_tailwind',
+      icon: '🚲',
+      title: 'Wind Mee & Gratis Fiets-check!',
+      desc: 'De wind staat vol in de rug en een vriendelijke fietsenmaker pompt je banden gratis op.',
+      money: 150,
+      co2: 0.25,
+      days: 1,
+      fun: 15,
+      when: r => r.transport && r.transport.id === 'fiets'
+    },
+    {
+      id: 'gc_winter_magic',
+      icon: '❄️',
+      title: 'Magisch Droomweer!',
+      desc: 'Verse poedersneeuw of een kraakheldere sterrenhemel — de mooiste vakantiedag van het jaar!',
+      money: 0,
+      co2: 0,
+      days: 0.5,
+      fun: 20,
+      when: r => r.destination && ['alpen', 'ijsland', 'noorwegen'].includes(r.destination.id)
     }
   ],
 
@@ -1202,69 +1292,192 @@ window.GAME_DATA = {
 };
 
 /* =========================================================
-   KLIMAATQUIZ — per reis worden 2 willekeurige vragen getrokken.
+   KLIMAATQUIZ — per reis worden 2 vragen getrokken (liefst passend bij jouw reis).
    answer = index van het juiste antwoord (opties worden in de game geschud).
+   tags = optionele labels (flight, train, car, bike, world, europe, near, stay, city, nature)
    ========================================================= */
 window.GAME_DATA.quiz = [
   {
     q: 'Welk vervoermiddel stoot per persoon per kilometer het minst CO₂ uit (naast fietsen en lopen)?',
     options: ['De trein', 'Alleen in een benzineauto', 'Het vliegtuig'],
     answer: 0,
+    tags: ['train', 'europe', 'near'],
     explain: 'Een elektrische trein in Europa stoot per km tot wel 80–90% minder CO₂ uit dan een vliegtuig.'
   },
   {
     q: 'Waarom is een vlucht mét tussenstop vaak slechter voor het klimaat dan een directe vlucht?',
     options: ['Extra opstijgen en landen kost heel veel brandstof', 'Het vliegtuig vliegt dan hoger', 'Er zitten meer passagiers in'],
     answer: 0,
+    tags: ['flight', 'world'],
     explain: 'Opstijgen is het meest brandstofslurpende deel van een vlucht. Twee keer opstijgen = extra uitstoot.'
   },
   {
     q: 'Wat betekent het Green Key-keurmerk bij een hotel?',
     options: ['Het hotel werkt aantoonbaar duurzaam (energie, water, afval)', 'Je krijgt een groene sleutelkaart', 'Het hotel ligt midden in een park'],
     answer: 0,
+    tags: ['stay'],
     explain: 'Green Key is een internationaal keurmerk voor duurzame accommodaties. Daarom stoot het Luxe Eco-Hotel in de game weinig CO₂ uit.'
   },
   {
     q: 'Waarom helpt een homestay of lokale gids de bestemming?',
     options: ['Het geld blijft in de lokale economie', 'Het is altijd gratis', 'Je hoeft dan geen taal te spreken'],
     answer: 0,
+    tags: ['stay', 'world'],
     explain: 'Bij grote ketens verdwijnt veel geld naar het buitenland. Bij lokale ondernemers profiteren de bewoners zelf.'
   },
   {
     q: 'Hoeveel procent van de wereldwijde CO₂-uitstoot komt ongeveer van de luchtvaart?',
     options: ['Ongeveer 2,5%', 'Ongeveer 25%', 'Ongeveer 50%'],
     answer: 0,
+    tags: ['flight'],
     explain: 'Zo’n 2,5% van de CO₂ — maar door condensstrepen en andere effecten is de totale klimaatimpact van vliegen nog groter.'
   },
   {
     q: 'Wat is “overtoerisme”?',
     options: ['Zóveel toeristen op één plek dat bewoners en natuur er last van krijgen', 'Toeristen die langer blijven dan gepland', 'Reizen buiten het hoogseizoen'],
     answer: 0,
+    tags: ['city', 'europe'],
     explain: 'Denk aan Amsterdam, Venetië of Barcelona: drukte, hoge huren en vervuiling. Buiten het seizoen reizen helpt juist!'
   },
   {
     q: 'Wat is beter voor het klimaat?',
     options: ['Uitstoot vermijden (bijv. trein i.p.v. vliegen)', 'Uitstoot compenseren door bomen te laten planten', 'Ze zijn precies even goed'],
     answer: 0,
+    tags: ['flight', 'train'],
     explain: 'Compenseren is beter dan niets, maar een boom doet er jaren over om CO₂ op te nemen. Vermijden werkt direct.'
   },
   {
     q: 'Welke kleine keuze bespaart op reis het meeste plastic afval?',
     options: ['Een navulbare waterfles meenemen', 'Elke dag een nieuw flesje water kopen', 'Overal een rietje bij vragen'],
     answer: 0,
+    tags: ['nature', 'world'],
     explain: 'Een reiziger gebruikt al snel 2 flesjes per dag. In 2 weken scheelt een navulbare fles zo’n 28 plastic flessen!'
   },
   {
     q: 'Wat is een groot voordeel van de nachttrein?',
     options: ['Je reist én slaapt tegelijk: dat scheelt een hotelnacht en tijd', 'Hij is altijd sneller dan vliegen', 'Je mag geen bagage meenemen'],
     answer: 0,
+    tags: ['train', 'europe'],
     explain: 'Slapend reizen = geen verloren vakantiedag én geen hotelkosten. Nachttreinen rijden o.a. naar Berlijn, Wenen en Praag.'
   },
   {
     q: 'Wat veroorzaakt bij een verre vakantie meestal de meeste CO₂-uitstoot?',
     options: ['De vliegreis heen en terug', 'Het eten op de bestemming', 'De souvenirs'],
     answer: 0,
+    tags: ['flight', 'world'],
     explain: 'Bij verre reizen is de vlucht vaak meer dan 75% van de totale uitstoot van je vakantie.'
+  },
+  {
+    q: 'Waar staat SAF voor in de luchtvaart?',
+    options: ['Sustainable Aviation Fuel (duurzame vliegtuigbrandstof)', 'Super Airline Flight', 'Safety Airport Fee'],
+    answer: 0,
+    tags: ['flight'],
+    explain: 'SAF wordt gemaakt uit o.a. gebruikt frituurvet of restafval en stoot over de hele keten tot 80% minder CO₂ uit dan gewone kerosine.'
+  },
+  {
+    q: 'Waarom is lichter inpakken (alleen handbagage) slimmer bij een vliegreis?',
+    options: ['Minder gewicht betekent minder kerosineverbruik én lagere uitstoot', 'Je vliegt dan sneller door de wolken', 'Koffers worden niet meegewogen'],
+    answer: 0,
+    tags: ['flight'],
+    explain: 'Elke kilo bagage kost extra brandstof. Als alle passagiers 5 kg lichter pakken, scheelt dat per vlucht honderden kilo’s CO₂.'
+  },
+  {
+    q: 'Tot welke afstand vanaf Amsterdam is de trein bijna altijd het slimste alternatief voor vliegen?',
+    options: ['Tot ongeveer 700–800 km (zoals Londen, Parijs en Berlijn)', 'Alleen binnen 50 km', 'Alleen boven 5.000 km'],
+    answer: 0,
+    tags: ['train', 'near', 'europe'],
+    explain: 'Inclusief inchecken en vervoer naar de luchthaven ben je met de Eurostar naar Londen of Parijs vaak net zo snel én 90% groener.'
+  },
+  {
+    q: 'Waarom zorgt een volle deelauto (4 personen) voor veel minder uitstoot per persoon?',
+    options: ['Je deelt dezelfde uitstoot door 4 reizigers', 'Een volle auto rijdt automatisch op stroom', 'Je betaalt geen tol'],
+    answer: 0,
+    tags: ['car', 'near'],
+    explain: 'In je eentje autorijden is relatief vervuilend, maar samen rijden (carpoolen/deelauto) verlaagt de CO₂ per persoon drastisch.'
+  },
+  {
+    q: 'Wat wordt bedoeld met “schouderseizoen” in de reisbranche?',
+    options: ['De rustigere maanden net vóór of ná het hoogseizoen (bijv. mei of september)', 'Alleen vakanties in de winter', 'Reizen met een rugzak op je schouders'],
+    answer: 0,
+    tags: ['city', 'europe'],
+    explain: 'Reizen in het schouderseizoen is goedkoper, aangenamer qua temperatuur en spreidt toeristen beter over het jaar.'
+  },
+  {
+    q: 'Waarom zijn condensstrepen (contrails) van vliegtuigen een probleem voor het klimaat?',
+    options: ['Ze houden warmte in de atmosfeer vast als een soort deken', 'Ze veroorzaken regenbuien boven steden', 'Ze maken vliegtuigen zwaarder'],
+    answer: 0,
+    tags: ['flight'],
+    explain: 'Condensstrepen kunnen uitgroeien tot sluierbewolking die warmte vasthoudt. Luchtvaartmaatschappijen testen nu routes om ze te vermijden.'
+  },
+  {
+    q: 'Welke maaltijdkeuze op bestemming verlaagt je voetafdruk het meest?',
+    options: ['Lokaal en vaker plantaardig/vegetarisch eten', 'Elke dag ingevlogen biefstuk bij een all-inclusive buffet', 'Alleen snacks uit plastic verpakkingen'],
+    answer: 0,
+    tags: ['stay', 'world'],
+    explain: 'Lokaal eten scheelt voedselkilometers, steunt boeren ter plekke en voorkomt de enorme voedselverspilling van grote buffetten.'
+  },
+  {
+    q: 'Hoeveel CO₂ mag één wereldburger per jaar ongeveer uitstoten om klimaatdoelen te halen?',
+    options: ['Rond de 2 tot 2,5 ton CO₂ (voor wonen, eten én reizen samen)', 'Ongeveer 50 ton CO₂', 'Onbeperkt, zolang je recycleert'],
+    answer: 0,
+    tags: ['world', 'flight'],
+    explain: 'Eén verre retourvlucht kan al goed zijn voor bijna een heel jaarbudget! Daarom telt vervoer zo zwaar in deze game.'
+  },
+  {
+    q: 'Waarom is “slow travel” (langer op één plek blijven) duurzamer dan stedentrips hoppen?',
+    options: ['Je maakt minder vervuilende verplaatsingen en beleeft de plek intenser', 'Slow travel betekent alleen lopend reizen', 'Hotels zijn dan verplicht gratis'],
+    answer: 0,
+    tags: ['europe', 'world', 'nature'],
+    explain: 'Liever één keer 2 weken op reis dan 4 keer per jaar een kort weekendje vliegen: dat scheelt enorm veel uitstoot.'
+  },
+  {
+    q: 'Wat is het voordeel van elektrisch aangedreven hogesnelheidstreinen zoals de Eurostar?',
+    options: ['Ze rijden op groene stroom en direct van stadscentrum naar stadscentrum', 'Ze gebruiken kerosine maar vliegen lager', 'Ze hebben geen rails nodig'],
+    answer: 0,
+    tags: ['train', 'near', 'europe'],
+    explain: 'De treinen van NS en Eurostar rijden grotendeels op hernieuwbare elektriciteit en besparen ook nog eens luchthaventransfers.'
+  },
+  {
+    q: 'Waarom gebruiken veel duurzame hotels een sleutelkaart-schakelaar bij de deur?',
+    options: ['Zodat licht en airco automatisch uitgaan als je de kamer verlaat', 'Om de deur extra op slot te doen', 'Om de wifi aan te zetten'],
+    answer: 0,
+    tags: ['stay'],
+    explain: 'Airco en verwarming zijn grote energievreters in hotels. Automatisch uitschakelen voorkomt verspilling als gasten weg zijn.'
+  },
+  {
+    q: 'Wat is een goed duurzaam advies aan een klant die per se naar de sneeuw wil?',
+    options: ['Kies de nachttrein/skitrein naar Oostenrijk i.p.v. vliegen of alleen rijden', 'Boek drie korte skivluchten in één maand', 'Vlieg met twee overstappen'],
+    answer: 0,
+    tags: ['nature', 'train', 'europe'],
+    explain: 'De Nightjet en wintersporttreinen rijden direct naar Tirol — je slaapt onderweg en bespaart flink CO₂.'
+  },
+  {
+    q: 'Wat doet een cruiseschip meestal met de CO₂-uitstoot van een vakantie?',
+    options: ['Een groot cruiseschip stoot per persoon vaak zelfs méér uit dan vliegen + hotel', 'Een cruiseschip is altijd CO₂-neutraal', 'Cruiseschepen varen op wind'],
+    answer: 0,
+    tags: ['world', 'nature'],
+    explain: 'Grote cruiseschepen zijn varende steden die veel stookolie verbruiken. Kleinschalige veerboten of treinen zijn veel zuiniger.'
+  },
+  {
+    q: 'Hoe kun je als reiziger de natuur op bestemming het best beschermen?',
+    options: ['Blijf op de paden, neem afval mee en verstoor geen wilde dieren', 'Voer wilde dieren voor een leuke foto', 'Neem koraal of schelpen mee als souvenir'],
+    answer: 0,
+    tags: ['nature', 'bike'],
+    explain: 'Leave No Trace: kwetsbare natuur (zoals duinen op Texel, koraal op Bali of nationale parken) herstelt heel langzaam van schade.'
+  },
+  {
+    q: 'Waarom kost een vliegticket soms minder dan een treinticket, terwijl vliegen meer vervuilt?',
+    options: ['Op kerosine zit geen accijns en op internationale vliegtickets geen btw', 'Treinen gebruiken veel meer brandstof', 'Vliegtuigen hebben geen personeel nodig'],
+    answer: 0,
+    tags: ['flight', 'train'],
+    explain: 'Door internationale verdragen is vliegtuigbrandstof vrijgesteld van belasting, terwijl spoorbedrijven stroom en spoorgebruik wel betalen.'
+  },
+  {
+    q: 'Wat is een slimme tip van een reisadviseur tegen een jetlag én voor duurzaamheid bij verre reizen?',
+    options: ['Kies een directe vlucht en blijf langer op één bestemming', 'Vlieg met drie tussenstops voor een weekendje weg', 'Boek elk nacht een ander vliegtuig'],
+    answer: 0,
+    tags: ['flight', 'world'],
+    explain: 'Minder overstappen betekent minder uitstoot én uitgeruster aankomen. Langer blijven haalt bovendien meer waarde uit je reis.'
   }
 ];
 
@@ -1284,7 +1497,9 @@ window.GAME_DATA.quizConfig = {
 window.GAME_DATA.achievements = [
   { id: 'train_lover', emoji: '🚆', title: 'Spoorvreter', desc: 'Reis met de trein naar je bestemming.', check: s => s.transportId === 'trein' },
   { id: 'pedal_power', emoji: '🚲', title: 'Pedal Power', desc: 'Fiets naar je bestemming.', check: s => s.transportId === 'fiets' },
+  { id: 'night_owl', emoji: '🌙', title: 'Spoor-Slimmerik', desc: 'Reis met een nachttrein, skitrein of Eurostar.', check: s => s.transportId === 'trein' && /nacht|nightjet|eurostar|skitrein/i.test(s.transport || '') },
   { id: 'globetrotter', emoji: '🌏', title: 'Globetrotter', desc: 'Maak een geldige reis buiten Europa.', check: s => s.valid && s.destRegion === 'WORLD' },
+  { id: 'explorer_5', emoji: '🗺️', title: 'Wereldverkenner', desc: 'Bezoek 5 verschillende bestemmingen (geldige reizen).', check: s => (s.visitedCount || 0) >= 5 },
   { id: 'dog_friend', emoji: '🐶', title: 'Beste Maatje', desc: 'Neem je hondje mee op reis.', check: s => s.dogWithMe },
   { id: 'gambler', emoji: '🎲', title: 'Durfal', desc: 'Druk op de RED Button.', check: s => s.redType && s.redType !== 'skip' },
   { id: 'jackpot', emoji: '🏆', title: 'Jackpot!', desc: 'Win de jackpot met de RED Button.', check: s => s.redType === 'win' },
@@ -1294,6 +1509,7 @@ window.GAME_DATA.achievements = [
   { id: 'quiz_master', emoji: '🧠', title: 'Quizmaster', desc: 'Beantwoord alle quizvragen goed.', check: s => s.quizTotal > 0 && s.quizCorrect === s.quizTotal },
   { id: 'speedy', emoji: '⚡', title: 'Snelle Denker', desc: 'Geef binnen 4 seconden een goed quizantwoord.', check: s => s.quizFast > 0 },
   { id: 'mission_done', emoji: '🎯', title: 'Missie Geslaagd', desc: 'Haal een missiekaart (niet Vrij Spel).', check: s => s.valid && s.missionDone && s.missionId !== 'freeplay' },
+  { id: 'desk_pro', emoji: '💼', title: 'Top-Reisadviseur', desc: 'Voltooi een Balie-opdracht voor een klant.', check: s => s.valid && s.missionDone && s.isClientMission },
   { id: 'rank_s', emoji: '👑', title: 'Legende', desc: 'Haal rang S.', check: s => s.rank === 'S' },
   { id: 'game_over', emoji: '💀', title: 'Lesje Geleerd', desc: 'Ga een keer Game Over. Hoort erbij!', check: s => !s.valid }
 ];

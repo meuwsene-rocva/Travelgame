@@ -77,6 +77,7 @@
           <div class="meter-track">
             <div id="hud-budget-bar" class="meter-fill fill-budget" style="width: 100%"></div>
           </div>
+          <div id="preview-budget" class="meter-preview" aria-live="off"></div>
           <div id="delta-budget" class="floating-delta"></div>
         </div>
 
@@ -87,6 +88,7 @@
             <span id="hud-co2-val" class="meter-value">4,00 / 4,0</span>
           </div>
           <div id="hud-earths" class="earths-visual" aria-hidden="true"></div>
+          <div id="preview-co2" class="meter-preview" aria-live="off"></div>
           <div id="delta-co2" class="floating-delta"></div>
         </div>
 
@@ -99,6 +101,7 @@
           <div class="meter-track">
             <div id="hud-time-bar" class="meter-fill fill-time" style="width: 100%"></div>
           </div>
+          <div id="preview-time" class="meter-preview" aria-live="off"></div>
           <div id="delta-time" class="floating-delta"></div>
         </div>
 
@@ -111,6 +114,7 @@
           <div class="meter-track">
             <div id="hud-fun-bar" class="meter-fill fill-fun" style="width: 0%"></div>
           </div>
+          <div id="preview-fun" class="meter-preview" aria-live="off"></div>
           <div id="delta-fun" class="floating-delta"></div>
         </div>
       </div>
@@ -230,6 +234,7 @@
           <button class="info-tab active" data-tab="tab-canvas" type="button">Canvas Embed</button>
           <button class="info-tab" data-tab="tab-rules" type="button">Spelregels & Scoring</button>
           <button class="info-tab" data-tab="tab-tables" type="button">Data-tabellen</button>
+          <button class="info-tab" data-tab="tab-verify" type="button">Code-checker</button>
         </div>
 
         <div id="tab-canvas" class="tab-content active">
@@ -247,8 +252,9 @@
             <button id="btn-copy-embed" class="btn-primary btn-sm" type="button">📋 Kopieer embedcode</button>
           </div>
           <ul class="clean-list">
-            <li><strong>Solo in Canvas:</strong> Studenten spelen individueel, voltooien hun missie en klikken op <em>"Kopieer Canvas-rapport"</em> of downloaden hun Reispaspoort om in te leveren.</li>
-            <li><strong>Klassikaal (Digibord):</strong> Kies <strong>2 Teams</strong> op het startscherm en klik rechtsboven op <code>⛶</code> voor volledig scherm.</li>
+            <li><strong>Solo in Canvas:</strong> Studenten spelen individueel, vullen optioneel hun reflectie in en klikken op <em>"Kopieer Canvas-rapport"</em> of downloaden hun Reispaspoort om in te leveren.</li>
+            <li><strong>Klassikaal (Digibord):</strong> Kies <strong>2 Teams</strong> op het startscherm (of gebruik <code>?mode=teams</code>) en klik rechtsboven op <code>⛶</code> voor volledig scherm.</li>
+            <li><strong>URL-parameters:</strong> Gebruik <code>?mission=client_family</code> (balie-opdracht), <code>?zone=europe</code>, <code>?autostart=1</code> of <code>?set=classic</code> (alleen de 6 originele bestemmingen uit <em>Keuzemogelijkheden DEF</em>).</li>
             <li><strong>Eigen prijzen of CO₂ aanpassen?</strong> Alle tabellen staan overzichtelijk in <code>js/data.js</code>.</li>
           </ul>
         </div>
@@ -256,24 +262,35 @@
         <div id="tab-rules" class="tab-content">
           <ul class="clean-list">
             <li><strong>Startwaarden:</strong> €5.000 budget, 4,0 aardes (CO₂-ruimte), 24 vakantiedagen op de Dooms Clock en 0 Belevenis-punten.</li>
-            <li><strong>Dooms Clock & Duurzaamheid:</strong> Je reistijd gaat direct van je 24 dagen af. Hoge CO₂-uitstoot versnelt bovendien de klimaatklok; groen reizen levert juist bonustijd op!</li>
+            <li><strong>Balie-opdrachten &amp; Missies:</strong> Naast de 6 persoonlijke missies zijn er 3 <strong>Balie-opdrachten</strong> waarbij studenten een klant aan het reisbureau adviseren.</li>
+            <li><strong>Live preview &amp; Stap terug:</strong> Zweef over een keuzekaart om direct op de meters het effect te zien. Tot aan de Gamechanger kun je één stap teruggaan.</li>
+            <li><strong>Dooms Clock &amp; Duurzaamheid:</strong> Je reistijd gaat direct van je 24 dagen af. Hoge CO₂-uitstoot versnelt bovendien de klimaatklok; groen reizen levert juist bonustijd op!</li>
             <li><strong>Berlijn + Fiets regel:</strong> Zoals in <em>Keuzemogelijkheden DEF</em> kost 7 dagen fietsen naar Berlijn meer tijd, maar verlaagt het de verblijfskosten ter plekke aanzienlijk.</li>
-            <li><strong>Dilemma's & Gamechangers:</strong> Onderweg kies je wat je met je hondje doet, trek je een onverwachte Gamechanger-kaart en beslis je over een lokale gids.</li>
+            <li><strong>Dilemma's &amp; Contextbewuste Gamechangers:</strong> Onderweg kies je wat je met je hondje doet en trek je een Gamechanger-kaart die past bij jouw vervoer en bestemming.</li>
+            <li><strong>Klimaatquiz:</strong> 2 vragen uit een pool van 26 (afgestemd op jouw reis, 12 sec. per vraag). Goed = +€100 &amp; +8 Belevenis, binnen 4 sec. = extra snelheidsbonus.</li>
             <li><strong>RED Button:</strong> Gokken op een gratis lokale gids die je extra dagen &amp; punten oplevert — met 35% risico op beroving!</li>
-            <li><strong>Eindscore &amp; Rang:</strong> Alleen met positief budget (&ge; €0), positieve aardes (&gt; 0) en tijd over (&gt; 0 dagen) haal je een geldige reis. Het halen van je Missiekaart levert grote bonuspunten op voor rang <strong>S</strong>!</li>
-            <li><strong>Reis-cutscene:</strong> Na het kiezen van vervoer (en het hondje-dilemma) zie je je reis live over de echte wereldkaart vliegen/rijden, inclusief kosten, CO₂ en reistijd.</li>
-            <li><strong>Klimaatquiz:</strong> 2 snelle vragen (12 sec. per vraag). Goed = +€100 &amp; +8 Belevenis, binnen 4 sec. = extra snelheidsbonus. Na elke vraag volgt een korte uitleg.</li>
-            <li><strong>Badges &amp; Hall of Fame:</strong> 14 badges om te verzamelen (bijv. <em>Spoorvreter</em>, <em>Planet Saver</em>, <em>Beroofd…</em>) en een top-10 per apparaat/browser. Handig voor een klassikale competitie op het digibord.</li>
+            <li><strong>Klimaatcoach &amp; Reispaspoort:</strong> Aan het eind zie je een concrete CO₂-vergelijking (kg CO₂ &amp; autokilometers), persoonlijke <em>Wat als…?</em>-tips, 17 badges, het 24-bestemmingen stempelboek en een optioneel reflectievak voor Canvas.</li>
             <li><strong>Sneltoetsen:</strong> Gebruik de toetsen <kbd>1</kbd>–<kbd>9</kbd> (en <kbd>0</kbd> voor de 10e kaart) om keuzekaarten te kiezen.</li>
           </ul>
           <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
             <button id="btn-reset-hof" type="button" class="btn-ghost-danger">🗑️ Wis Hall of Fame</button>
             <button id="btn-reset-badges" type="button" class="btn-ghost-danger">🗑️ Wis badges</button>
+            <button id="btn-reset-visited" type="button" class="btn-ghost-danger">🗑️ Wis stempelboek</button>
           </div>
         </div>
 
         <div id="tab-tables" class="tab-content">
           <div id="teacher-tables-container" class="tables-scroll"></div>
+        </div>
+
+        <div id="tab-verify" class="tab-content">
+          <p>Plak hier een door een student ingeleverd <strong>Canvas-rapport</strong> om te controleren of de verificatiecode (<code>MCA-...</code>) klopt met de naam, keuzes en eindscore:</p>
+          <textarea id="verify-report-input" class="verify-textarea" rows="8" placeholder="=== MBO College Airport — Reisbureau van de Toekomst ===&#10;Speler/Team: ...&#10;Keuzes: ...&#10;Eindscore: ...&#10;Verificatiecode: MCA-..."></textarea>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap;">
+            <button id="btn-verify-report" type="button" class="btn-primary btn-sm">🔍 Controleer rapport</button>
+            <button id="btn-verify-clear" type="button" class="btn-secondary btn-sm">Wissen</button>
+          </div>
+          <div id="verify-result" class="verify-result hidden"></div>
         </div>
       </div>
     </div>

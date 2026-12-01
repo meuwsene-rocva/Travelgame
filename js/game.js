@@ -139,6 +139,8 @@
   /* ---------- Badges & Hall of Fame (localStorage) ---------- */
   const LS_BADGES = 'rocva_travelgame_badges_v1';
   const LS_HOF = 'rocva_travelgame_hof_v1';
+  const LS_VISITED = 'rocva_travelgame_visited_v1';
+  const seenQuizIdx = new Set();
 
   function lsRead(key, fallback) {
     try {
@@ -155,6 +157,24 @@
   function getUnlockedBadges() {
     const v = lsRead(LS_BADGES, {});
     return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  }
+
+  function getVisitedDestinations() {
+    const v = lsRead(LS_VISITED, {});
+    return (v && typeof v === 'object' && !Array.isArray(v)) ? v : {};
+  }
+
+  const RANK_ORDER = { S: 5, A: 4, B: 3, C: 2, F: 1 };
+
+  function recordVisitedDestination(destId, rank) {
+    if (!destId) return getVisitedDestinations();
+    const visited = getVisitedDestinations();
+    const prev = visited[destId];
+    if (!prev || (RANK_ORDER[rank] || 0) > (RANK_ORDER[prev] || 0)) {
+      visited[destId] = rank;
+      lsWrite(LS_VISITED, visited);
+    }
+    return visited;
   }
 
   /** Controleert alle badges op een eindsamenvatting en geeft de NIEUW verdiende terug. */
@@ -201,11 +221,60 @@
     return pos >= 0 ? pos + 1 : 0;
   }
 
+  function computeVerifyCode(playerName, destId, transportId, stayId, entId, totalScore) {
+    const codeSeed = `${playerName}|${destId}|${transportId}|${stayId}|${entId}|${totalScore}`;
+    let hash = 0;
+    for (let i = 0; i < codeSeed.length; i++) {
+      hash = ((hash << 5) - hash + codeSeed.charCodeAt(i)) | 0;
+    }
+    return 'MCA-' + Math.abs(hash).toString(36).toUpperCase().slice(0, 6);
+  }
+
+  function verifyCanvasReportText(raw) {
+    const txt = (raw || '').trim();
+    if (!txt) return { ok: false, reason: 'Plak eerst een gekopieerd Canvas-rapport in het tekstvak.' };
+    const mName = txt.match(/Speler\/Team:\s*(.+?)\s*\(Hondje:/i);
+    const mChoices = txt.match(/Keuzes:\s*(.+)/i);
+    const mScore = txt.match(/Eindscore:\s*(\d+)\s*punten/i);
+    const mCode = txt.match(/Verificatiecode:\s*(MCA-[A-Z0-9]+)/i);
+    if (!mName || !mChoices || !mScore || !mCode) {
+      return { ok: false, reason: 'Kon niet alle velden lezen. Zorg dat de regels Speler/Team, Keuzes, Eindscore en Verificatiecode in het geplakte rapport staan.' };
+    }
+    const playerName = mName[1].trim();
+    const parts = mChoices[1].split('|').map(s => s.trim());
+    if (parts.length < 4) {
+      return { ok: false, reason: 'De regel "Keuzes:" moet 4 onderdelen bevatten (Bestemming | Vervoer | Verblijf | Vermaak).' };
+    }
+    const [destName, transName, stayName, entName] = parts;
+    const dest = DATA.destinations.find(d => d.name.toLowerCase() === destName.toLowerCase());
+    if (!dest) return { ok: false, reason: `Onbekende bestemming "${destName}".` };
+    const trans = dest.transport.find(t => t.name.toLowerCase() === transName.toLowerCase());
+    if (!trans) return { ok: false, reason: `Onbekend vervoer "${transName}" voor ${dest.name}.` };
+    const stay = DATA.stayMeta.find(s => s.name.toLowerCase() === stayName.toLowerCase());
+    if (!stay) return { ok: false, reason: `Onbekend verblijf "${stayName}".` };
+    const ent = DATA.entertainmentMeta.find(e => e.name.toLowerCase() === entName.toLowerCase());
+    if (!ent) return { ok: false, reason: `Onbekend vermaak "${entName}".` };
+    const score = Number(mScore[1]);
+    const givenCode = mCode[1].toUpperCase();
+    const expected = computeVerifyCode(playerName, dest.id, trans.id, stay.id, ent.id, score);
+    if (givenCode === expected) {
+      return {
+        ok: true,
+        detail: `Speler "${playerName}" • ${dest.name} (${trans.name}, ${stay.name}, ${ent.name}) • ${score} pt — code ${givenCode} is authentiek.`
+      };
+    }
+    return {
+      ok: false,
+      reason: `Code komt NIET overeen! Ingevuld: ${givenCode}, verwacht op basis van deze gegevens: ${expected}. Mogelijk is de naam, een keuze of de score handmatig aangepast.`
+    };
+  }
+
   /* ---------- Global App State ---------- */
   let sceneToken = 0; // verhoogd bij schermwissel; timers van oude schermen stoppen dan vanzelf
 
   const appState = {
     mode: 'solo', // 'solo' | 'teams'
+    classicOnly: false, // ?set=classic -> alleen de 6 originele bestemmingen
     setup: {
       team1Name: 'Team Amsterdam',
       team2Name: 'Team Wereldreizigers',
@@ -218,6 +287,13 @@
     teamResults: [],
     run: null // active player run state
   };
+
+  function getActiveDestinations() {
+    if (appState.classicOnly && Array.isArray(DATA.config.classicIds)) {
+      return DATA.destinations.filter(d => DATA.config.classicIds.includes(d.id));
+    }
+    return DATA.destinations;
+  }
 
   function createFreshRun(teamIdx) {
     const isT2 = teamIdx === 1;
@@ -243,12 +319,132 @@
       quizCorrect: 0,
       quizTotal: 0,
       quizFast: 0,
-      log: []
+      log: [],
+      history: []
     };
+  }
+
+  function pushRunSnapshot(fromStep) {
+    const r = appState.run;
+    if (!r) return;
+    r.history.push({
+      fromStep,
+      budget: r.budget,
+      earths: r.earths,
+      days: r.days,
+      fun: r.fun,
+      destination: r.destination,
+      transport: r.transport,
+      dogWithMe: r.dogWithMe,
+      stay: r.stay,
+      log: [...r.log]
+    });
+  }
+
+  function undoLastStep() {
+    const r = appState.run;
+    if (!r || !r.history || !r.history.length) return;
+    clearHudPreview();
+    const snap = r.history.pop();
+    r.budget = snap.budget;
+    r.earths = snap.earths;
+    r.days = snap.days;
+    r.fun = snap.fun;
+    r.destination = snap.destination;
+    r.transport = snap.transport;
+    r.dogWithMe = snap.dogWithMe;
+    r.stay = snap.stay;
+    r.log = snap.log;
+    AUDIO.click();
+    if (snap.fromStep === 1) renderStep1Destination();
+    else if (snap.fromStep === 2) renderStep2Transport();
+    else if (snap.fromStep === 2.5) renderDogDilemma();
+    else renderStep1Destination();
+  }
+
+  /* ---------- Live HUD Hover Preview & Danger Banner ---------- */
+  function clearHudPreview() {
+    ['budget', 'co2', 'time', 'fun'].forEach(k => {
+      const el = $(`#preview-${k}`);
+      if (el) {
+        el.textContent = '';
+        el.className = 'meter-preview';
+      }
+      const card = $(`#meter-${k}-card`);
+      if (card) card.classList.remove('preview-danger', 'preview-good');
+    });
+  }
+
+  function previewHudDelta({ money = 0, co2 = 0, days = 0, fun = 0 } = {}) {
+    const r = appState.run;
+    if (!r) return;
+    clearHudPreview();
+    if (money) {
+      const next = Math.round(r.budget + money);
+      const el = $('#preview-budget');
+      const card = $('#meter-budget-card');
+      if (el) {
+        el.textContent = `→ ${fmtEuro(next)}${next < 0 ? ' ⚠️' : ''}`;
+        el.className = 'meter-preview active ' + (next < 0 ? 'bad' : money > 0 ? 'good' : '');
+      }
+      if (card && next < 0) card.classList.add('preview-danger');
+    }
+    if (co2) {
+      const next = Math.round((r.earths + co2) * 100) / 100;
+      const el = $('#preview-co2');
+      const card = $('#meter-co2-card');
+      if (el) {
+        el.textContent = `→ ${fmtNum(next, 2)} 🌍${next <= 0 ? ' ⚠️' : ''}`;
+        el.className = 'meter-preview active ' + (next <= 0 ? 'bad' : next <= 0.75 ? 'warn' : co2 > 0 ? 'good' : '');
+      }
+      if (card && next <= 0) card.classList.add('preview-danger');
+    }
+    if (days) {
+      const next = Math.round((r.days + days) * 10) / 10;
+      const el = $('#preview-time');
+      const card = $('#meter-time-card');
+      if (el) {
+        el.textContent = `→ ${fmtDays(next)}${next <= 0 ? ' ⚠️' : ''}`;
+        el.className = 'meter-preview active ' + (next <= 0 ? 'bad' : days > 0 ? 'good' : '');
+      }
+      if (card && next <= 0) card.classList.add('preview-danger');
+    }
+    if (fun) {
+      const next = Math.max(0, Math.round(r.fun + fun));
+      const el = $('#preview-fun');
+      if (el) {
+        el.textContent = `→ ${next} pt`;
+        el.className = 'meter-preview active good';
+      }
+    }
+  }
+
+  function bindCardPreview(el, delta) {
+    if (!el) return;
+    el.addEventListener('mouseenter', () => previewHudDelta(delta));
+    el.addEventListener('focus', () => previewHudDelta(delta));
+    el.addEventListener('mouseleave', clearHudPreview);
+    el.addEventListener('blur', clearHudPreview);
+  }
+
+  function renderDangerBanner(r) {
+    if (!r) return '';
+    const bad = [];
+    if (r.budget < 0) bad.push(`Budget (${fmtEuro(r.budget)})`);
+    if (r.earths <= 0) bad.push(`Aardes (${fmtNum(r.earths, 2)})`);
+    if (r.days <= 0) bad.push(`Dooms Clock (${fmtDays(r.days)})`);
+    if (!bad.length) return '';
+    return `
+      <div class="callout-banner danger-zone">
+        <span>⚠️</span>
+        <span><strong>Gevarenzone (${bad.join(' · ')}):</strong> Je ligt op Game Over-koers! Kies nu zo goedkoop en groen mogelijk — alleen een meevaller (Quiz, Gamechanger of RED Button) kan je nog redden.</span>
+      </div>
+    `;
   }
 
   /* ---------- Stat Mutation + HUD Juice ---------- */
   function applyDelta({ money = 0, co2 = 0, days = 0, fun = 0, label = '' }) {
+    clearHudPreview();
     const r = appState.run;
     r.budget = Math.round(r.budget + money);
     r.earths = Math.round((r.earths + co2) * 100) / 100;
@@ -276,6 +472,7 @@
   }
 
   function updateHud(deltas = null) {
+    clearHudPreview();
     const r = appState.run;
     const hud = $('#game-hud');
     if (!r) {
@@ -412,6 +609,9 @@
   function renderTrophyRoomHtml() {
     const total = (DATA.achievements || []).length;
     const have = Object.keys(getUnlockedBadges()).length;
+    const activeDests = getActiveDestinations();
+    const visited = getVisitedDestinations();
+    const visitedCount = activeDests.filter(d => visited[d.id]).length;
     return `
       <section class="stage-card trophy-room">
         <div class="trophy-col">
@@ -433,6 +633,26 @@
           </div>
           ${renderHofListHtml()}
         </div>
+        <div class="trophy-stamps">
+          <div class="step-header" style="margin-bottom:8px;">
+            <div>
+              <span class="step-kicker">Stempelboek • Geldige reizen</span>
+              <h3 class="step-title" style="font-size:18px;">🛂 Bezochte bestemmingen <span class="count-chip">${visitedCount}/${activeDests.length}</span></h3>
+            </div>
+          </div>
+          <div class="stamp-book-grid">
+            ${activeDests.map(d => {
+              const rank = visited[d.id];
+              return `
+                <div class="stamp-pill ${rank ? 'is-visited' : ''}" title="${escapeHtml(d.name)} (${escapeHtml(d.country)})${rank ? ` — Beste rang: ${rank}` : ' — Nog niet bezocht'}">
+                  <span class="stamp-emoji">${d.emoji}</span>
+                  <span class="stamp-name">${escapeHtml(d.name)}</span>
+                  ${rank ? `<span class="stamp-rank rank-${escapeHtml(rank)}">${escapeHtml(rank)}</span>` : '<span class="stamp-dot">○</span>'}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
       </section>
     `;
   }
@@ -446,25 +666,28 @@
 
     const stage = $('#game-stage');
     const s = appState.setup;
+    const activeDests = getActiveDestinations();
+    const visited = getVisitedDestinations();
+    const visitedCount = activeDests.filter(d => visited[d.id]).length;
 
     stage.innerHTML = `
       <section class="stage-card">
         <div class="hero-grid">
           <div class="hero-copy">
-            <div class="hero-kicker">✈ MBO College Airport • Duurzaamheidsgame</div>
+            <div class="hero-kicker">✈ MBO College Airport • Duurzaamheidsgame${appState.classicOnly ? ' (Klassieke 6)' : ''}</div>
             <h2 class="hero-heading">Plan de slimste reis — <span>red je budget én de planeet.</span></h2>
             <p class="hero-sub">
               Jij start met <strong>€5.000</strong>, <strong>4,0 aardes</strong> aan CO₂-ruimte en <strong>24 dagen</strong> op de Dooms Clock.
-              Voltooi je missiekaart, overleef onverwachte Gamechangers en durf jij op de <strong>RED Button</strong> te drukken?
+              Voltooi je missie of <strong>Balie-opdracht</strong>, overleef Gamechangers en durf jij op de <strong>RED Button</strong> te drukken?
             </p>
             <div class="hero-stats-row">
               <div class="hero-stat">
-                <strong>${DATA.destinations.length} Bestemmingen</strong>
-                <span>Van Maastricht tot Tokio</span>
+                <strong>${activeDests.length} Bestemmingen</strong>
+                <span>${appState.classicOnly ? 'Originele spelopzet' : 'Van Maastricht tot Tokio'}</span>
               </div>
               <div class="hero-stat">
-                <strong>Dilemma's &amp; Kaarten</strong>
-                <span>Hondje, Gamechangers &amp; RED</span>
+                <strong>${DATA.missions.length} Missies &amp; Balie</strong>
+                <span>Eigen doel of klantadvies</span>
               </div>
               <div class="hero-stat">
                 <strong>Canvas-klaar</strong>
@@ -473,7 +696,7 @@
             </div>
             <div class="hero-visual">
               <img src="assets/img/hero.webp" alt="Illustratie van jonge reizigers met rugzakken voor een wereldkaart" loading="eager" />
-              <span class="hero-visual-tag">🏅 ${Object.keys(getUnlockedBadges()).length}/${(DATA.achievements || []).length} badges verzameld</span>
+              <span class="hero-visual-tag">🏅 ${Object.keys(getUnlockedBadges()).length}/${(DATA.achievements || []).length} badges • 🛂 ${visitedCount}/${activeDests.length} stempels</span>
             </div>
           </div>
 
@@ -501,6 +724,16 @@
                   <input id="inp-dog" type="text" maxlength="18" value="${escapeHtml(s.dogName)}" />
                 </label>
               </div>
+              <div class="field">
+                <span>Kies avatar</span>
+                <div class="avatar-picker">
+                  ${DATA.avatars.map(a => `
+                    <button type="button" class="avatar-opt ${s.avatar1 === a.emoji ? 'selected' : ''}" data-team="1" data-avatar="${a.emoji}" title="${a.label}">
+                      ${a.emoji}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
             ` : `
               <div class="team-inputs-grid">
                 <label class="field">
@@ -516,18 +749,29 @@
                 <span>Naam van jullie team-hondje 🐶</span>
                 <input id="inp-dog" type="text" maxlength="18" value="${escapeHtml(s.dogName)}" />
               </label>
-            `}
-
-            <div class="field">
-              <span>Kies avatar ${appState.mode === 'teams' ? '(Team 1)' : ''}</span>
-              <div class="avatar-picker">
-                ${DATA.avatars.map(a => `
-                  <button type="button" class="avatar-opt ${s.avatar1 === a.emoji ? 'selected' : ''}" data-avatar="${a.emoji}" title="${a.label}">
-                    ${a.emoji}
-                  </button>
-                `).join('')}
+              <div class="team-avatars-grid">
+                <div class="field">
+                  <span>Avatar Team 1</span>
+                  <div class="avatar-picker compact">
+                    ${DATA.avatars.map(a => `
+                      <button type="button" class="avatar-opt ${s.avatar1 === a.emoji ? 'selected' : ''}" data-team="1" data-avatar="${a.emoji}" title="${a.label}">
+                        ${a.emoji}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="field">
+                  <span>Avatar Team 2</span>
+                  <div class="avatar-picker compact">
+                    ${DATA.avatars.map(a => `
+                      <button type="button" class="avatar-opt ${s.avatar2 === a.emoji ? 'selected' : ''}" data-team="2" data-avatar="${a.emoji}" title="${a.label}">
+                        ${a.emoji}
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
               </div>
-            </div>
+            `}
 
             <button id="btn-start-game" type="button" class="btn-primary btn-lg">
               🚀 Start de reis!
@@ -539,19 +783,19 @@
       <section class="stage-card">
         <div class="step-header" style="margin-bottom: 6px;">
           <div>
-            <span class="step-kicker">Kies of trek een missiekaart</span>
+            <span class="step-kicker">Kies een persoonlijke missie of een Balie-opdracht voor een klant</span>
             <h2 class="step-title">🎯 Wat is jouw reisdoel?</h2>
-            <p class="step-subtitle">Een missie geeft richting en extra eindpunten — zo is er niet één standaard winnende route!</p>
+            <p class="step-subtitle">Een missie geeft richting en +350 bonuspunten — kies een eigen uitdaging óf help een klant aan de reisbureaubalie!</p>
           </div>
           <button id="btn-random-mission" type="button" class="btn-secondary btn-sm">🎲 Verrassingsmissie</button>
         </div>
 
         <div class="mission-picker-grid">
           ${DATA.missions.map(m => `
-            <button type="button" class="mission-card ${s.missionId === m.id ? 'selected' : ''}" data-mission="${m.id}">
+            <button type="button" class="mission-card ${m.isClient ? 'is-client' : ''} ${s.missionId === m.id ? 'selected' : ''}" data-mission="${m.id}">
               <div class="mission-card-top">
                 <span class="mission-card-emoji">${m.emoji}</span>
-                <span class="mission-diff">${escapeHtml(m.difficulty)}</span>
+                <span class="mission-diff ${m.isClient ? 'client-badge' : ''}">${m.isClient ? '💼 ' : ''}${escapeHtml(m.difficulty)}</span>
               </div>
               <h3>${escapeHtml(m.title)}</h3>
               <p>${escapeHtml(m.desc)}</p>
@@ -574,8 +818,10 @@
     $$('.avatar-opt', stage).forEach(btn => {
       btn.addEventListener('click', () => {
         AUDIO.click();
-        appState.setup.avatar1 = btn.dataset.avatar;
-        $$('.avatar-opt', stage).forEach(b => b.classList.toggle('selected', b === btn));
+        const team = btn.dataset.team === '2' ? '2' : '1';
+        if (team === '2') appState.setup.avatar2 = btn.dataset.avatar;
+        else appState.setup.avatar1 = btn.dataset.avatar;
+        $$(`.avatar-opt[data-team="${team}"]`, stage).forEach(b => b.classList.toggle('selected', b === btn));
       });
     });
 
@@ -625,9 +871,14 @@
     r.step = 1;
     updateHud();
 
+    const activeDests = getActiveDestinations();
+    const visited = getVisitedDestinations();
     const zoneOf = MAP.zoneOf || (d => d.region === 'WORLD' ? 'world' : d.region === 'NL' ? 'near' : 'europe');
-    if (!DEST_ZONES.some(z => z.id === appState.destZone)) appState.destZone = 'near';
-    const countIn = zone => DATA.destinations.filter(d => zoneOf(d) === zone).length;
+    const countIn = zone => activeDests.filter(d => zoneOf(d) === zone).length;
+    const availableZones = DEST_ZONES.filter(z => countIn(z.id) > 0);
+    if (!availableZones.some(z => z.id === appState.destZone)) {
+      appState.destZone = availableZones[0]?.id || 'near';
+    }
 
     const stage = $('#game-stage');
     stage.innerHTML = `
@@ -641,7 +892,7 @@
         </div>
         <div class="zone-bar">
           <div class="zone-tabs" role="tablist" aria-label="Filter bestemmingen">
-            ${DEST_ZONES.map(z => `
+            ${availableZones.map(z => `
               <button type="button" class="zone-tab" role="tab" data-zone="${z.id}" aria-selected="false">
                 <span class="zone-tab-emoji">${z.emoji}</span>
                 <span class="zone-tab-text"><strong>${z.label}</strong><small>${z.hint}</small></span>
@@ -660,8 +911,9 @@
     `;
 
     const selectDest = (destId) => {
-      const dest = DATA.destinations.find(d => d.id === destId);
+      const dest = activeDests.find(d => d.id === destId) || DATA.destinations.find(d => d.id === destId);
       if (!dest) return;
+      pushRunSnapshot(1);
       AUDIO.coin();
       r.destination = dest;
       applyDelta({
@@ -673,12 +925,13 @@
 
     const renderCards = (zone) => {
       const grid = $('#dest-grid', stage);
-      grid.innerHTML = DATA.destinations.filter(d => zoneOf(d) === zone).map(d => {
+      grid.innerHTML = activeDests.filter(d => zoneOf(d) === zone).map(d => {
         const regionLabel = d.region === 'NL' ? 'Nederland' : d.region === 'EU' ? 'Europa' : 'Buiten Europa';
         const tagCls = d.region === 'NL' ? 'eco' : d.region === 'EU' ? 'blue' : 'warn';
+        const prevRank = visited[d.id];
         return `
           <button type="button" class="choice-card has-media" data-dest="${d.id}">
-            ${d.image ? `<div class="choice-media" style="background-image:url('${d.image}')"><span class="choice-media-emoji">${d.emoji}</span></div>` : ''}
+            ${d.image ? `<div class="choice-media" style="background-image:url('${d.image}')"><span class="choice-media-emoji">${d.emoji}</span>${prevRank ? `<span class="choice-visited-badge">✓ Rang ${escapeHtml(prevRank)}</span>` : ''}</div>` : ''}
             <div class="choice-card-top">
               <span class="choice-emoji">${d.emoji}</span>
               <span class="choice-tag ${tagCls}">${regionLabel}</span>
@@ -693,6 +946,8 @@
         `;
       }).join('');
       $$('.choice-card', grid).forEach(card => {
+        const dest = activeDests.find(d => d.id === card.dataset.dest);
+        if (dest) bindCardPreview(card, { fun: dest.baseFun });
         card.addEventListener('click', () => selectDest(card.dataset.dest));
       });
       decorateKeyHints();
@@ -709,6 +964,8 @@
         selectedId: null,
         interactive: true,
         view: zone,
+        destinations: activeDests,
+        visitedIds: visited,
         onSelect: selectDest
       });
       renderCards(zone);
@@ -723,8 +980,7 @@
     });
 
     $('#btn-random-dest', stage).addEventListener('click', () => {
-      const pool = DATA.destinations;
-      const pick = pool[Math.floor(Math.random() * pool.length)];
+      const pick = activeDests[Math.floor(Math.random() * activeDests.length)];
       AUDIO.whoosh(0.4);
       showZone(zoneOf(pick));
       const card = $(`.choice-card[data-dest="${pick.id}"]`, stage);
@@ -753,13 +1009,15 @@
           <div>
             <span class="step-kicker">Stap 2 van 6 • Vervoer naar ${escapeHtml(d.name)}</span>
             <h2 class="step-title">Hoe reis je naar ${escapeHtml(d.name)}?</h2>
-            <p class="step-subtitle">Kies slim tussen snelheid (Dooms Clock), kosten (€) en CO₂-uitstoot (aardes).</p>
+            <p class="step-subtitle">Kies slim tussen snelheid (Dooms Clock), kosten (€) en CO₂-uitstoot (aardes). Zweef over een optie voor live meter-preview!</p>
           </div>
+          ${r.history.length ? '<button type="button" class="btn-secondary btn-sm btn-step-back" id="btn-step-back">← Stap terug</button>' : ''}
         </div>
         <div id="map-slot"></div>
       </section>
 
       <section class="stage-card">
+        ${renderDangerBanner(r)}
         ${d.id === 'berlijn' ? `
           <div class="callout-banner eco">
             <span>💡</span>
@@ -792,13 +1050,18 @@
 
     MAP.render($('#map-slot', stage), {
       selectedId: d.id,
+      destinations: getActiveDestinations(),
       interactive: false
     });
 
+    $('#btn-step-back', stage)?.addEventListener('click', undoLastStep);
+
     $$('.choice-card', stage).forEach(card => {
+      const t = d.transport.find(x => x.id === card.dataset.transport);
+      if (t) bindCardPreview(card, { money: -t.cost, co2: -t.co2, days: -t.days, fun: t.fun });
       card.addEventListener('click', () => {
-        const t = d.transport.find(x => x.id === card.dataset.transport);
         if (!t) return;
+        pushRunSnapshot(2);
         AUDIO.travel();
         r.transport = t;
         applyDelta({
@@ -828,6 +1091,8 @@
     const stage = $('#game-stage');
     stage.innerHTML = `
       <section class="stage-card">
+        ${r.history.length ? '<div style="display:flex;justify-content:flex-end;margin-bottom:6px;"><button type="button" class="btn-secondary btn-sm btn-step-back" id="btn-step-back">← Ander vervoer kiezen</button></div>' : ''}
+        ${renderDangerBanner(r)}
         <div class="dilemma-stage">
           <div class="dilemma-hero-icon">🐶</div>
           <span class="step-kicker">Dilemma onderweg • Jouw maatje ${escapeHtml(r.dogName)}</span>
@@ -876,7 +1141,15 @@
       </section>
     `;
 
-    $('#dog-take', stage).addEventListener('click', () => {
+    $('#btn-step-back', stage)?.addEventListener('click', undoLastStep);
+
+    const takeBtn = $('#dog-take', stage);
+    const hotelBtn = $('#dog-hotel', stage);
+    bindCardPreview(takeBtn, { money: -takeCost, co2: -takeCo2, days: takeStressDays, fun: 18 });
+    bindCardPreview(hotelBtn, { money: -hotelCost, co2: 0, days: 0.5, fun: 6 });
+
+    takeBtn.addEventListener('click', () => {
+      pushRunSnapshot(2.5);
       AUDIO.good();
       r.dogWithMe = true;
       applyDelta({
@@ -889,7 +1162,8 @@
       renderTravelCutscene();
     });
 
-    $('#dog-hotel', stage).addEventListener('click', () => {
+    hotelBtn.addEventListener('click', () => {
+      pushRunSnapshot(2.5);
       AUDIO.click();
       r.dogWithMe = false;
       applyDelta({
@@ -1021,11 +1295,13 @@
             <h2 class="step-title">Waar ga je slapen?</h2>
             <p class="step-subtitle">Let op: het <strong>Luxe Eco-Hotel (Greenkey)</strong> is duur, maar stoot net zo weinig CO₂ uit als kamperen!</p>
           </div>
+          ${r.history.length ? '<button type="button" class="btn-secondary btn-sm btn-step-back" id="btn-step-back">← Stap terug</button>' : ''}
         </div>
         <div id="map-slot"></div>
       </section>
 
       <section class="stage-card">
+        ${renderDangerBanner(r)}
         ${isBerlinBike ? `
           <div class="callout-banner eco">
             <span>🚲</span>
@@ -1061,14 +1337,18 @@
       selectedId: d.id,
       transportEmoji: r.transport.emoji,
       dogIncluded: r.dogWithMe,
+      destinations: getActiveDestinations(),
       interactive: false
     });
 
+    $('#btn-step-back', stage)?.addEventListener('click', undoLastStep);
+
     $$('.choice-card', stage).forEach(card => {
+      const meta = DATA.stayMeta.find(m => m.id === card.dataset.stay);
+      const st = d.stay[meta.id];
+      const cost = (isBerlinBike && st.bikeCost !== undefined) ? st.bikeCost : st.cost;
+      bindCardPreview(card, { money: -cost, co2: -st.co2, fun: st.fun });
       card.addEventListener('click', () => {
-        const meta = DATA.stayMeta.find(m => m.id === card.dataset.stay);
-        const st = d.stay[meta.id];
-        const cost = (isBerlinBike && st.bikeCost !== undefined) ? st.bikeCost : st.cost;
         AUDIO.coin();
         r.stay = { ...meta, cost, co2: st.co2, fun: st.fun };
         applyDelta({
@@ -1083,7 +1363,7 @@
   }
 
   /* ---------- GAMECHANGER EVENT (3D Flip Card) ---------- */
-  function pickGamechanger() {
+  function pickGamechanger(run) {
     // Give custom Gamechangers priority (65% chance when custom cards exist) so students see their cards!
     if (customGamechangers.length > 0 && Math.random() < 0.65) {
       return {
@@ -1091,7 +1371,12 @@
         isCustom: true
       };
     }
-    const pool = [...DATA.defaultGamechangers, ...customGamechangers];
+    // Filter standaardkaarten op context (bijv. geen 'Koffer kwijt' op de fiets, geen 'Hittegolf' op skivakantie)
+    const eligibleDefaults = DATA.defaultGamechangers.filter(gc => {
+      if (typeof gc.when !== 'function') return true;
+      try { return !!gc.when(run); } catch (_) { return true; }
+    });
+    const pool = [...(eligibleDefaults.length ? eligibleDefaults : DATA.defaultGamechangers), ...customGamechangers];
     const picked = pool[Math.floor(Math.random() * pool.length)];
     return { ...picked, isCustom: customGamechangers.some(c => c.id === picked.id) };
   }
@@ -1101,7 +1386,7 @@
     r.step = 3.5;
     updateHud();
 
-    const gc = pickGamechanger();
+    const gc = pickGamechanger(r);
     const isPositive = (gc.money || 0) + (gc.co2 || 0) * 400 + (gc.days || 0) * 100 >= 0;
 
     const stage = $('#game-stage');
@@ -1189,6 +1474,42 @@
     return a;
   }
 
+  function selectQuizQuestions(r, pool, count) {
+    if (seenQuizIdx.size >= pool.length - 1) seenQuizIdx.clear();
+    const runTags = new Set(['stay']);
+    if (r.transport) {
+      if (r.transport.id.startsWith('vliegtuig')) runTags.add('flight');
+      if (r.transport.id === 'trein') runTags.add('train');
+      if (r.transport.id === 'deelauto') runTags.add('car');
+      if (r.transport.id === 'fiets') runTags.add('bike');
+    }
+    if (r.destination) {
+      if (r.destination.zone) runTags.add(r.destination.zone);
+      if (['texel', 'ardennen', 'alpen', 'noorwegen', 'ijsland', 'tanzania', 'bali'].includes(r.destination.id)) {
+        runTags.add('nature');
+      } else {
+        runTags.add('city');
+      }
+    }
+    const indexed = pool.map((q, idx) => {
+      const tags = q.tags || [];
+      const matchScore = tags.reduce((acc, tg) => acc + (runTags.has(tg) ? 1 : 0), 0);
+      return { q, idx, matchScore, unseen: !seenQuizIdx.has(idx) };
+    });
+    const unseen = shuffle(indexed.filter(x => x.unseen));
+    const candidates = unseen.length >= count ? unseen : shuffle(indexed);
+    const chosen = [];
+    // Probeer de 1e vraag te matchen op het thema van de huidige reis
+    const matched = candidates.filter(x => x.matchScore > 0);
+    if (matched.length) chosen.push(matched[0]);
+    for (const c of candidates) {
+      if (chosen.length >= count) break;
+      if (!chosen.includes(c)) chosen.push(c);
+    }
+    chosen.forEach(c => seenQuizIdx.add(c.idx));
+    return chosen.map(c => c.q);
+  }
+
   function renderClimateQuiz() {
     const r = appState.run;
     const pool = DATA.quiz || [];
@@ -1199,7 +1520,7 @@
     }
     r.step = 3.75;
     updateHud();
-    const questions = shuffle(pool).slice(0, Math.min(cfg.perRun, pool.length));
+    const questions = selectQuizQuestions(r, pool, Math.min(cfg.perRun, pool.length));
     let qIdx = 0;
 
     const showQuestion = () => {
@@ -1341,6 +1662,7 @@
             </div>
           </div>
         ` : ''}
+        ${renderDangerBanner(r)}
         <div class="step-header">
           <div>
             <span class="step-kicker">Stap 4 van 6 • Activiteiten in ${escapeHtml(d.name)}</span>
@@ -1374,9 +1696,10 @@
     `;
 
     $$('.choice-card', stage).forEach(card => {
+      const meta = DATA.entertainmentMeta.find(m => m.id === card.dataset.ent);
+      const ent = d.entertainment[meta.id];
+      bindCardPreview(card, { money: -ent.cost, co2: -ent.co2, fun: ent.fun });
       card.addEventListener('click', () => {
-        const meta = DATA.entertainmentMeta.find(m => m.id === card.dataset.ent);
-        const ent = d.entertainment[meta.id];
         AUDIO.coin();
         r.entertainment = { ...meta, ...ent };
         applyDelta({
@@ -1399,6 +1722,7 @@
     const stage = $('#game-stage');
     stage.innerHTML = `
       <section class="stage-card">
+        ${renderDangerBanner(r)}
         <div class="red-button-stage">
           <span class="step-kicker">Stap 5 van 6 • Risico-Keuze (Push Your Luck)</span>
           <h2 class="step-title">🚨 De RED Button — Durf je te gokken?</h2>
@@ -1515,6 +1839,63 @@
     });
   }
 
+  /* ---------- KLIMAATCOACH & CONCRETE CO2-VERGELIJKING ---------- */
+  function buildClimateCoach(r, s) {
+    const usedEarths = Math.max(0, Math.round((DATA.config.startEarths - s.earths) * 100) / 100);
+    // 1 aarde ≈ 600 kg CO2 (indicatieve spelverhouding: 2,0 aardes vlucht ≈ 1.200 kg, 0,25 aarde trein ≈ 150 kg)
+    const kgCo2 = Math.round(usedEarths * 600);
+    const carKm = Math.round(kgCo2 / 0.19);
+    const treesYear = Math.max(0, Math.round(kgCo2 / 22));
+
+    const tips = [];
+    const d = r.destination;
+    const t = r.transport;
+
+    // 1. Vervoer-alternatief vergelijken op dezelfde bestemming
+    if (d && t) {
+      const greener = d.transport
+        .filter(alt => alt.id !== t.id && alt.co2 < t.co2 && alt.days <= Math.max(2.0, t.days))
+        .sort((a, b) => a.co2 - b.co2)[0];
+      if (greener) {
+        const savedCo2 = Math.round((t.co2 - greener.co2) * 100) / 100;
+        const savedKg = Math.round(savedCo2 * 600);
+        const diffEuro = t.cost - greener.cost;
+        const costNote = diffEuro > 0
+          ? ` én ${fmtEuro(diffEuro)} goedkoper uitgeweest`
+          : diffEuro < 0
+            ? ` (voor ${fmtEuro(-diffEuro)} extra)`
+            : ' (voor dezelfde prijs)';
+        tips.push(`🚆 Wat als… Met <strong>${escapeHtml(greener.name)}</strong> naar ${escapeHtml(d.name)} had je <strong>${fmtNum(savedCo2, 2)} aarde</strong> (≈ ${savedKg.toLocaleString('nl-NL')} kg CO₂) bespaard${costNote}.`);
+      }
+    }
+
+    // 2. Verblijf-tip als gekozen voor Local (0,75 aarde)
+    if (r.stay && r.stay.id === 'local' && d && d.stay) {
+      tips.push(`🏨 Verblijf-tip: Een <strong>Hotel Local</strong> kost 0,75 aarde. Met een <strong>Homestay</strong> (0,50) of <strong>Luxe Greenkey</strong> (0,25) bespaar je flink uitstoot op bestemming.`);
+    }
+
+    // 3. Game Over oorzaak of compliment bij groene topreis
+    if (!s.valid) {
+      const reasons = [];
+      if (s.budget < 0) reasons.push(`budget (${fmtEuro(s.budget)})`);
+      if (s.earths <= 0) reasons.push(`aardes (${fmtNum(s.earths, 2)})`);
+      if (s.days <= 0) reasons.push(`Dooms Clock (${fmtDays(s.days)})`);
+      tips.unshift(`🚨 Game Over door ${reasons.join(' en ')}. Probeer een bestemming dichterbij, trein i.p.v. tussenstop-vlucht, of goedkoper verblijf.`);
+    } else if (!s.missionDone && s.missionId !== 'freeplay') {
+      const missed = r.mission.reqs.filter(req => !req.check(r)).map(req => req.label);
+      if (missed.length) {
+        tips.push(`🎯 Missie net gemist op: <strong>${escapeHtml(missed.join(', '))}</strong> — met die +350 bonuspunten klim je direct richting Rang S!`);
+      }
+    } else if (tips.length === 0) {
+      tips.push(`🌟 Topadvies! Deze reis heeft een sterke balans tussen budget, plezier en uitstoot — zo zou je hem ook aan een klant aan de balie kunnen adviseren.`);
+    }
+
+    return {
+      co2Stats: { usedEarths, kgCo2, carKm, treesYear },
+      tips: tips.slice(0, 2)
+    };
+  }
+
   /* ---------- FINAL SCORE CALCULATION & PASSPORT ---------- */
   function finalizeRun() {
     const r = appState.run;
@@ -1551,13 +1932,13 @@
       else rank = 'C';
     }
 
-    // Verification code for Canvas submission
-    const codeSeed = `${r.playerName}|${r.destination.id}|${r.transport.id}|${r.stay.id}|${r.entertainment.id}|${totalScore}`;
-    let hash = 0;
-    for (let i = 0; i < codeSeed.length; i++) {
-      hash = ((hash << 5) - hash + codeSeed.charCodeAt(i)) | 0;
-    }
-    const verifyCode = 'MCA-' + Math.abs(hash).toString(36).toUpperCase().slice(0, 6);
+    const verifyCode = computeVerifyCode(
+      r.playerName, r.destination.id, r.transport.id, r.stay.id, r.entertainment.id, totalScore
+    );
+
+    const visitedMap = valid
+      ? recordVisitedDestination(r.destination.id, rank)
+      : getVisitedDestinations();
 
     const summary = {
       playerName: r.playerName,
@@ -1566,12 +1947,15 @@
       dogWithMe: r.dogWithMe,
       missionTitle: r.mission.title,
       missionDone,
+      isClientMission: !!r.mission.isClient,
       destination: r.destination.name,
       destRegion: r.destination.region,
       transport: r.transport.name,
       transportId: r.transport.id,
       stay: r.stay.name,
+      stayId: r.stay.id,
       entertainment: r.entertainment.name,
+      entId: r.entertainment.id,
       budget: r.budget,
       earths: r.earths,
       days: r.days,
@@ -1587,8 +1971,13 @@
       quizCorrect: r.quizCorrect,
       quizTotal: r.quizTotal,
       quizFast: r.quizFast,
+      visitedCount: Object.keys(visitedMap).length,
       log: [...r.log]
     };
+
+    const coach = buildClimateCoach(r, summary);
+    summary.co2Stats = coach.co2Stats;
+    summary.coachTips = coach.tips;
 
     const badgeResult = awardBadges(summary);
     summary.badgesEarned = badgeResult.earned;
@@ -1621,17 +2010,22 @@
     `;
   }
 
-  function buildCanvasReportText(s) {
-    return [
+  function buildCanvasReportText(s, reflection = '') {
+    const lines = [
       `=== MBO College Airport — Reisbureau van de Toekomst ===`,
       `Speler/Team: ${s.playerName} (Hondje: ${s.dogName}${s.dogWithMe ? ' — mee op reis' : ' — in hondenhotel'})`,
       `Missie: ${s.missionTitle} (${s.missionDone ? 'GEHAALD' : 'NIET GEHAALD'})`,
       `Keuzes: ${s.destination} | ${s.transport} | ${s.stay} | ${s.entertainment}`,
-      `Resultaat: Budget ${fmtEuro(s.budget)} | Aardes ${fmtNum(s.earths, 2)}/4,0 | Dooms Clock ${fmtDays(s.days)} | Belevenis ${s.fun} pt`,
+      `Resultaat: Budget ${fmtEuro(s.budget)} | Aardes ${fmtNum(s.earths, 2)}/4,0 (≈ ${s.co2Stats ? s.co2Stats.kgCo2.toLocaleString('nl-NL') : 0} kg CO₂) | Dooms Clock ${fmtDays(s.days)} | Belevenis ${s.fun} pt`,
       `Klimaatquiz: ${s.quizCorrect}/${s.quizTotal} goed | Badges deze reis: ${(s.badgesEarned || []).length}`,
       `Eindscore: ${s.totalScore} punten — Rang ${s.rank} (${s.valid ? 'Geldige reis' : 'Game Over'})`,
       `Verificatiecode: ${s.verifyCode}`
-    ].join('\n');
+    ];
+    const cleanRef = (reflection || '').trim();
+    if (cleanRef) {
+      lines.push(`Reflectie: ${cleanRef}`);
+    }
+    return lines.join('\n');
   }
 
   // Logo vooraf laden zodat het in de PNG-download getekend kan worden
@@ -1639,105 +2033,154 @@
   collegeLogo.src = 'assets/img/mbo-college-airport.png';
 
   function downloadPassportPng(s) {
-    const c = document.createElement('canvas');
-    c.width = 960;
-    c.height = 560;
-    const ctx = c.getContext('2d');
+    const drawAndDownload = (coverImg) => {
+      const c = document.createElement('canvas');
+      c.width = 960;
+      c.height = 600;
+      const ctx = c.getContext('2d');
 
-    // Card background
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, 960, 560);
+      // Card background
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, 960, 600);
 
-    // Top banner
-    ctx.fillStyle = '#1A1D23';
-    ctx.fillRect(0, 0, 960, 108);
-    ctx.fillStyle = '#ED1A3B';
-    ctx.fillRect(0, 104, 960, 8);
+      // Top banner (met optionele bestemmingsillustratie + donkere gradient)
+      ctx.fillStyle = '#1A1D23';
+      ctx.fillRect(0, 0, 960, 122);
+      if (coverImg && coverImg.complete && coverImg.naturalWidth) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, 960, 122);
+        ctx.clip();
+        const scale = Math.max(960 / coverImg.naturalWidth, 122 / coverImg.naturalHeight);
+        const dw = coverImg.naturalWidth * scale;
+        const dh = coverImg.naturalHeight * scale;
+        ctx.drawImage(coverImg, (960 - dw) / 2, (122 - dh) / 2, dw, dh);
+        const grad = ctx.createLinearGradient(0, 0, 960, 0);
+        grad.addColorStop(0, 'rgba(26,29,35,0.95)');
+        grad.addColorStop(0.6, 'rgba(26,29,35,0.78)');
+        grad.addColorStop(1, 'rgba(26,29,35,0.52)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 960, 122);
+        ctx.restore();
+      }
+      ctx.fillStyle = '#ED1A3B';
+      ctx.fillRect(0, 118, 960, 8);
 
-    // MBO College Airport logo (vooraf geladen)
-    if (collegeLogo.complete && collegeLogo.naturalWidth) {
-      ctx.drawImage(collegeLogo, 26, 20, 64, 64);
-    }
+      // MBO College Airport logo (vooraf geladen)
+      if (collegeLogo.complete && collegeLogo.naturalWidth) {
+        ctx.drawImage(collegeLogo, 26, 26, 68, 68);
+      }
 
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ED1A3B';
-    ctx.font = '800 14px Montserrat, sans-serif';
-    ctx.fillText('MBO COLLEGE AIRPORT • REISPASPOORT', 96, 44);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 28px Montserrat, sans-serif';
-    ctx.fillText(`${s.playerName}  →  ${s.destination}`, 96, 80);
-
-    // Rank Stamp
-    ctx.save();
-    ctx.translate(860, 56);
-    ctx.rotate(-0.14);
-    ctx.fillStyle = s.valid ? '#00A66C' : '#ED1A3B';
-    ctx.beginPath();
-    ctx.arc(0, 0, 38, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 34px Montserrat, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(s.rank, 0, 12);
-    ctx.restore();
-
-    // 4 Stat boxes
-    const stats = [
-      { label: 'BUDGET OVER', val: fmtEuro(s.budget), bad: s.budget < 0 },
-      { label: 'AARDES OVER', val: `${fmtNum(s.earths, 2)} / 4,0`, bad: s.earths <= 0 },
-      { label: 'DOOMS CLOCK', val: fmtDays(s.days), bad: s.days <= 0 },
-      { label: 'BELEVENIS', val: `${s.fun} pt`, bad: false }
-    ];
-    stats.forEach((st, idx) => {
-      const x = 32 + idx * 228;
-      ctx.fillStyle = '#F3F5F8';
-      ctx.fillRect(x, 136, 212, 86);
-      ctx.fillStyle = '#5C6470';
-      ctx.font = '700 13px sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(st.label, x + 16, 164);
-      ctx.fillStyle = st.bad ? '#ED1A3B' : '#1A1D23';
-      ctx.font = '900 24px Montserrat, sans-serif';
-      ctx.fillText(st.val, x + 16, 202);
-    });
+      ctx.fillStyle = '#FF8B9D';
+      ctx.font = '800 14px Montserrat, sans-serif';
+      ctx.fillText('MBO COLLEGE AIRPORT • REISPASPOORT', 108, 50);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 28px Montserrat, sans-serif';
+      ctx.fillText(`${s.playerName}  →  ${s.destination}`, 108, 88);
 
-    // Details
-    ctx.fillStyle = '#1A1D23';
-    ctx.font = '800 18px Montserrat, sans-serif';
-    ctx.fillText(`Missie: ${s.missionTitle} — ${s.missionDone ? 'GEHAALD ✓' : 'NIET GEHAALD'}`, 32, 266);
+      // Rank Stamp
+      ctx.save();
+      ctx.translate(874, 62);
+      ctx.rotate(-0.14);
+      ctx.fillStyle = s.valid ? '#00A66C' : '#ED1A3B';
+      ctx.beginPath();
+      ctx.arc(0, 0, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 34px Montserrat, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(s.rank, 0, 12);
+      ctx.restore();
 
-    ctx.fillStyle = '#2E333D';
-    ctx.font = '600 16px sans-serif';
-    ctx.fillText(`Vervoer: ${s.transport}   |   Verblijf: ${s.stay}   |   Vermaak: ${s.entertainment}`, 32, 304);
-    ctx.fillText(`Hondje: ${s.dogName} (${s.dogWithMe ? 'Mee op reis' : '5★ Hondenhotel Amsterdam'})`, 32, 336);
+      // 4 Stat boxes
+      const stats = [
+        { label: 'BUDGET OVER', val: fmtEuro(s.budget), bad: s.budget < 0 },
+        { label: 'AARDES OVER', val: `${fmtNum(s.earths, 2)} / 4,0`, bad: s.earths <= 0 },
+        { label: 'DOOMS CLOCK', val: fmtDays(s.days), bad: s.days <= 0 },
+        { label: 'BELEVENIS', val: `${s.fun} pt`, bad: false }
+      ];
+      stats.forEach((st, idx) => {
+        const x = 32 + idx * 228;
+        ctx.fillStyle = '#F3F5F8';
+        ctx.fillRect(x, 148, 212, 86);
+        ctx.fillStyle = '#5C6470';
+        ctx.font = '700 13px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(st.label, x + 16, 176);
+        ctx.fillStyle = st.bad ? '#ED1A3B' : '#1A1D23';
+        ctx.font = '900 24px Montserrat, sans-serif';
+        ctx.fillText(st.val, x + 16, 214);
+      });
 
-    // Score bar
-    ctx.fillStyle = '#1A1D23';
-    ctx.fillRect(32, 376, 896, 86);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '900 30px Montserrat, sans-serif';
-    ctx.fillText(`Eindscore: ${s.totalScore} punten`, 56, 428);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '700 16px monospace';
-    ctx.fillText(`Canvas-code: ${s.verifyCode}`, 904, 426);
+      // Details
+      ctx.fillStyle = '#1A1D23';
+      ctx.font = '800 18px Montserrat, sans-serif';
+      ctx.fillText(`Missie: ${s.missionTitle} — ${s.missionDone ? 'GEHAALD ✓' : 'NIET GEHAALD'}`, 32, 276);
 
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#5C6470';
-    ctx.font = '600 13px sans-serif';
-    ctx.fillText('Reisbureau van de Toekomst — MBO College Airport', 32, 515);
+      ctx.fillStyle = '#2E333D';
+      ctx.font = '600 15px sans-serif';
+      ctx.fillText(`Vervoer: ${s.transport}   |   Verblijf: ${s.stay}   |   Vermaak: ${s.entertainment}`, 32, 312);
+      const co2Txt = s.co2Stats ? `≈ ${s.co2Stats.kgCo2.toLocaleString('nl-NL')} kg CO₂ (${s.co2Stats.carKm.toLocaleString('nl-NL')} autokm)` : '';
+      ctx.fillText(`Hondje: ${s.dogName} (${s.dogWithMe ? 'Mee op reis' : 'Hondenhotel'})   |   Quiz: ${s.quizCorrect}/${s.quizTotal} goed   |   ${co2Txt}`, 32, 344);
 
-    const link = document.createElement('a');
-    link.download = `MCA-Reispaspoort-${s.playerName.replace(/\s+/g, '-')}.png`;
-    link.href = c.toDataURL('image/png');
-    link.click();
-    showToast('📥 Reispaspoort gedownload als PNG!');
+      // Earned badges strip
+      const badgeEmojis = (s.badgesEarned || [])
+        .map(id => (DATA.achievements || []).find(a => a.id === id))
+        .filter(Boolean)
+        .map(a => `${a.emoji} ${a.title}`);
+      ctx.fillStyle = '#4B5563';
+      ctx.font = '700 14px sans-serif';
+      const badgeLine = badgeEmojis.length
+        ? `Badges (${badgeEmojis.length}): ${badgeEmojis.slice(0, 5).join('  ·  ')}${badgeEmojis.length > 5 ? `  +${badgeEmojis.length - 5}` : ''}`
+        : 'Badges deze reis: geen';
+      ctx.fillText(badgeLine, 32, 378);
+
+      // Score bar
+      ctx.fillStyle = '#1A1D23';
+      ctx.fillRect(32, 408, 896, 86);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '900 30px Montserrat, sans-serif';
+      ctx.fillText(`Eindscore: ${s.totalScore} punten`, 56, 460);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94A3B8';
+      ctx.font = '700 16px monospace';
+      ctx.fillText(`Canvas-code: ${s.verifyCode}`, 904, 458);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#5C6470';
+      ctx.font = '600 13px sans-serif';
+      ctx.fillText('Reisbureau van de Toekomst — MBO College Airport', 32, 548);
+
+      try {
+        const link = document.createElement('a');
+        link.download = `MCA-Reispaspoort-${s.playerName.replace(/\s+/g, '-')}.png`;
+        link.href = c.toDataURL('image/png');
+        link.click();
+        showToast('📥 Reispaspoort gedownload als PNG!');
+      } catch (_) {
+        showToast('Downloaden geblokkeerd door browser — gebruik Kopieer Canvas-rapport.');
+      }
+    };
+
+    if (s.destImage) {
+      const img = new Image();
+      img.onload = () => drawAndDownload(img);
+      img.onerror = () => drawAndDownload(null);
+      img.src = s.destImage;
+    } else {
+      drawAndDownload(null);
+    }
   }
 
   function renderPassportScreen(s) {
     const meme = DATA.getMemeForResult(s);
     const isTeam1Of2 = appState.mode === 'teams' && appState.currentTeamIndex === 0;
     const isTeam2Of2 = appState.mode === 'teams' && appState.currentTeamIndex === 1;
+    const co2 = s.co2Stats || { usedEarths: 0, kgCo2: 0, carKm: 0, treesYear: 0 };
 
     const stage = $('#game-stage');
     stage.innerHTML = `
@@ -1795,6 +2238,16 @@
                 </div>
               </div>
 
+              <div class="coach-box">
+                <div class="coach-head">
+                  <strong>🌱 Klimaatcoach &amp; CO₂-impact</strong>
+                  <span class="coach-co2-pill">≈ ${co2.kgCo2.toLocaleString('nl-NL')} kg CO₂ · 🚗 ${co2.carKm.toLocaleString('nl-NL')} km · 🌳 ${co2.treesYear} bomen/jaar</span>
+                </div>
+                <ul class="coach-tips">
+                  ${(s.coachTips || []).map(tip => `<li>${tip}</li>`).join('')}
+                </ul>
+              </div>
+
               <div>
                 <div style="font-family:var(--font-display);font-size:12px;font-weight:800;text-transform:uppercase;color:var(--roc-muted);margin-bottom:6px;">
                   Reislogboek • Code: <code>${s.verifyCode}</code>
@@ -1821,9 +2274,20 @@
             <div class="meme-caption">
               <h3>${escapeHtml(meme.title)}</h3>
               <p>${escapeHtml(meme.subtitle)}</p>
+
+              <label class="reflection-field">
+                <span>✍️ Korte reflectie voor Canvas (optioneel)</span>
+                <textarea id="passport-reflection" rows="2" maxlength="320" placeholder="Waarom koos je dit vervoer &amp; verblijf, en wat zou je een klant aan de balie adviseren?"></textarea>
+              </label>
+
               <div class="passport-actions">
                 <button id="btn-copy-canvas" type="button" class="btn-dark btn-sm">📋 Kopieer Canvas-rapport</button>
                 <button id="btn-dl-png" type="button" class="btn-secondary btn-sm">📥 Download Paspoort (PNG)</button>
+                <button id="btn-toggle-report" type="button" class="btn-ghost-sm">👁️ Toon tekst</button>
+              </div>
+              <div id="canvas-report-fallback" class="report-fallback hidden">
+                <small>Selecteer en kopieer met <kbd>Ctrl+C</kbd> / <kbd>⌘C</kbd> als direct kopiëren geblokkeerd is in Canvas:</small>
+                <textarea id="canvas-report-text" rows="7" readonly></textarea>
               </div>
             </div>
           </div>
@@ -1891,12 +2355,42 @@
     };
     requestAnimationFrame(countFrame);
 
+    const reflInput = $('#passport-reflection', stage);
+    const fallbackWrap = $('#canvas-report-fallback', stage);
+    const fallbackArea = $('#canvas-report-text', stage);
+
+    const syncReportText = () => {
+      const txt = buildCanvasReportText(s, reflInput ? reflInput.value : '');
+      if (fallbackArea) fallbackArea.value = txt;
+      return txt;
+    };
+    reflInput?.addEventListener('input', syncReportText);
+
+    $('#btn-toggle-report', stage)?.addEventListener('click', () => {
+      syncReportText();
+      fallbackWrap.classList.toggle('hidden');
+      if (!fallbackWrap.classList.contains('hidden')) {
+        fallbackArea.focus();
+        fallbackArea.select();
+      }
+    });
+
     $('#btn-copy-canvas', stage).addEventListener('click', () => {
-      const txt = buildCanvasReportText(s);
-      navigator.clipboard?.writeText(txt).then(
-        () => showToast('📋 Canvas-rapport gekopieerd! Plak direct in je Canvas-inlevervak.'),
-        () => showToast('Kopiëren geblokkeerd — download het PNG-paspoort!')
-      );
+      const txt = syncReportText();
+      const showFallback = () => {
+        fallbackWrap.classList.remove('hidden');
+        fallbackArea.focus();
+        fallbackArea.select();
+        showToast('📋 Tekst geselecteerd — druk op Ctrl+C / ⌘C om te kopiëren!');
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(
+          () => showToast('📋 Canvas-rapport gekopieerd! Plak direct in je Canvas-inlevervak.'),
+          showFallback
+        );
+      } else {
+        showFallback();
+      }
     });
 
     $('#btn-dl-png', stage).addEventListener('click', () => downloadPassportPng(s));
@@ -1908,11 +2402,8 @@
 
     if (isTeam1Of2) {
       $('#btn-next-team', stage).addEventListener('click', () => {
-        AUDIO.travel();
-        appState.currentTeamIndex = 1;
-        appState.run = createFreshRun(1);
-        updateHud();
-        renderStep1Destination();
+        AUDIO.click();
+        renderTeamHandoverScreen(s);
       });
     } else if (isTeam2Of2) {
       $('#btn-vs-finale', stage).addEventListener('click', () => {
@@ -1928,6 +2419,38 @@
         renderStep1Destination();
       });
     }
+  }
+
+  /* ---------- 2-TEAMS WISSELSCHERM ---------- */
+  function renderTeamHandoverScreen(team1Summary) {
+    const stage = $('#game-stage');
+    stage.innerHTML = `
+      <section class="stage-card handover-card">
+        <div class="handover-avatars">
+          <span>${team1Summary.avatar}</span>
+          <span class="handover-vs">VS</span>
+          <span>${appState.setup.avatar2}</span>
+        </div>
+        <span class="step-kicker">2-Teams Klasbattle • Wissel van team</span>
+        <h2 class="step-title">Geef het scherm door aan ${escapeHtml(appState.setup.team2Name)}!</h2>
+        <p class="step-subtitle" style="max-width:52ch;margin:0 auto 18px;">
+          <strong>${escapeHtml(team1Summary.playerName)}</strong> zette een score neer van
+          <strong>${team1Summary.totalScore} punten (Rang ${team1Summary.rank})</strong> in ${escapeHtml(team1Summary.destination)}.
+          Kunnen jullie dat verbeteren met dezelfde missie?
+        </p>
+        <button id="btn-start-team2" type="button" class="btn-primary btn-lg">
+          🚀 Start beurt van ${escapeHtml(appState.setup.team2Name)} →
+        </button>
+      </section>
+    `;
+
+    $('#btn-start-team2', stage).addEventListener('click', () => {
+      AUDIO.travel();
+      appState.currentTeamIndex = 1;
+      appState.run = createFreshRun(1);
+      updateHud();
+      renderStep1Destination();
+    });
   }
 
   /* ---------- 2-TEAMS HEAD-TO-HEAD FINALE ---------- */
@@ -1968,7 +2491,7 @@
                   <div class="p-stat"><strong>${t.fun} pt</strong><span>Belevenis</span></div>
                 </div>
                 <div style="margin-top:10px;font-size:13px;font-weight:700;">
-                  Missie: ${t.missionDone ? '✅ Gehaald' : '❌ Niet gehaald'}
+                  Missie: ${t.missionDone ? '✅ Gehaald' : '❌ Niet gehaald'} • Quiz: ${t.quizCorrect}/${t.quizTotal}
                 </div>
               </div>
             `;
@@ -1976,11 +2499,26 @@
         </div>
 
         <div class="passport-actions" style="justify-content:center;">
+          <button id="btn-copy-battle" type="button" class="btn-dark">📋 Kopieer Klasuitslag</button>
           <button id="btn-rematch" type="button" class="btn-primary btn-lg">🔄 Rematch spelen</button>
           <button id="btn-finale-home" type="button" class="btn-secondary">🏠 Terug naar startscherm</button>
         </div>
       </section>
     `;
+
+    $('#btn-copy-battle', stage).addEventListener('click', () => {
+      const winnerLine = tie ? 'Gelijkspel!' : `Winnaar: ${t1Wins ? t1.playerName : t2.playerName}`;
+      const txt = [
+        '=== MBO College Airport — Klasbattle Uitslag ===',
+        `Missie: ${t1.missionTitle} | ${winnerLine}`,
+        `1. ${t1.playerName}: ${t1.totalScore} pt (Rang ${t1.rank}) — ${t1.destination} (${t1.transport}, ${t1.stay}) | Budget ${fmtEuro(t1.budget)} | Aardes ${fmtNum(t1.earths, 2)}`,
+        `2. ${t2.playerName}: ${t2.totalScore} pt (Rang ${t2.rank}) — ${t2.destination} (${t2.transport}, ${t2.stay}) | Budget ${fmtEuro(t2.budget)} | Aardes ${fmtNum(t2.earths, 2)}`
+      ].join('\n');
+      navigator.clipboard?.writeText(txt).then(
+        () => showToast('📋 Klasuitslag gekopieerd!'),
+        () => showToast('Kopiëren geblokkeerd door browser.')
+      );
+    });
 
     $('#btn-rematch', stage).addEventListener('click', () => {
       AUDIO.travel();
@@ -2033,7 +2571,7 @@
   function renderTeacherTables() {
     const wrap = $('#teacher-tables-container');
     if (!wrap) return;
-    const dests = DATA.destinations;
+    const dests = getActiveDestinations();
     wrap.innerHTML = `
       <h4 style="margin:0 0 6px;">Vervoer (Kosten / CO₂ / Tijd)</h4>
       <table class="data-table">
@@ -2128,7 +2666,7 @@
       );
     });
 
-    // Hall of Fame / badges resetten (docent)
+    // Hall of Fame / badges / stempelboek resetten (docent)
     $('#btn-reset-hof')?.addEventListener('click', () => {
       if (!confirm('Weet je zeker dat je de Hall of Fame op dit apparaat wilt wissen?')) return;
       lsWrite(LS_HOF, []);
@@ -2140,6 +2678,31 @@
       lsWrite(LS_BADGES, {});
       showToast('🗑️ Badges gewist.');
       if (!appState.run) renderStartScreen();
+    });
+    $('#btn-reset-visited')?.addEventListener('click', () => {
+      if (!confirm('Weet je zeker dat je alle bezochte bestemmingen uit het stempelboek wilt wissen?')) return;
+      lsWrite(LS_VISITED, {});
+      showToast('🗑️ Stempelboek gewist.');
+      if (!appState.run) renderStartScreen();
+    });
+
+    // Docent verificatiecode-checker
+    $('#btn-verify-report')?.addEventListener('click', () => {
+      const input = $('#verify-report-input')?.value || '';
+      const res = verifyCanvasReportText(input);
+      const box = $('#verify-result');
+      if (!box) return;
+      box.className = `verify-result ${res.ok ? 'is-ok' : 'is-bad'}`;
+      box.innerHTML = res.ok
+        ? `<strong>✅ Geldige verificatiecode!</strong><p>${escapeHtml(res.detail)}</p>`
+        : `<strong>⚠️ Controle mislukt</strong><p>${escapeHtml(res.reason)}</p>`;
+      if (res.ok) AUDIO.good(); else AUDIO.bad();
+    });
+    $('#btn-verify-clear')?.addEventListener('click', () => {
+      const inp = $('#verify-report-input');
+      const box = $('#verify-result');
+      if (inp) inp.value = '';
+      if (box) box.className = 'verify-result hidden';
     });
 
     // Gamechanger Form
@@ -2231,6 +2794,7 @@
   function applyUrlPresets() {
     try {
       const params = new URLSearchParams(window.location.search);
+      if (params.get('set') === 'classic') appState.classicOnly = true;
       const mode = params.get('mode');
       if (mode === 'solo' || mode === 'teams') appState.mode = mode;
       const mission = params.get('mission');

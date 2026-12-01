@@ -108,11 +108,12 @@ window.WorldMap = (function () {
       onSelect = null,
       animateOnce = false,
       duration = 2.8,
-      compact = false
+      compact = false,
+      visitedIds = null
     } = options;
 
-    const destinations = window.GAME_DATA.destinations;
-    const selectedDest = destinations.find(d => d.id === selectedId) || null;
+    const destinations = options.destinations || window.GAME_DATA.destinations;
+    const selectedDest = destinations.find(d => d.id === selectedId) || window.GAME_DATA.destinations.find(d => d.id === selectedId) || null;
     const viewName = options.view || (selectedDest ? zoneOf(selectedDest) : 'world');
     const view = getView(viewName);
 
@@ -128,23 +129,24 @@ window.WorldMap = (function () {
 
     const pinsHtml = visible.map(d => {
       const isSel = d.id === selectedId;
+      const isVisited = !!(visitedIds && visitedIds[d.id]);
       const dim = selectedDest && !isSel;
       const p = pinPos(d, view, viewName);
       const real = realPos(d, view);
       const nudged = (PIN_NUDGE[viewName] || {})[d.id];
-      const labelW = Math.max(64, d.name.length * 7.6 + 36);
+      const labelW = Math.max(64, d.name.length * 7.6 + (isVisited ? 44 : 36));
       const lb = labelBox(labelDirs[d.id] || 'bottom', p, labelW);
       return `
-        <g class="map-pin-group ${isSel ? 'selected' : ''} ${dim ? 'dimmed' : ''}"
+        <g class="map-pin-group ${isSel ? 'selected' : ''} ${dim ? 'dimmed' : ''} ${isVisited ? 'visited' : ''}"
            data-dest-id="${d.id}"
            role="${interactive ? 'button' : 'img'}"
            tabindex="${interactive ? '0' : '-1'}"
-           aria-label="Bestemming ${d.name}">
+           aria-label="Bestemming ${d.name}${isVisited ? ' (al bezocht)' : ''}">
           ${nudged ? `<line class="map-pin-leader" x1="${real.x}" y1="${real.y}" x2="${p.x}" y2="${p.y}" /><circle class="map-pin-real" cx="${real.x}" cy="${real.y}" r="1.8" />` : ''}
           ${(interactive || isSel) ? `<circle class="map-pin-pulse" cx="${p.x}" cy="${p.y}" r="${isSel ? 12 : 8}" />` : ''}
           <circle class="map-pin-dot" cx="${p.x}" cy="${p.y}" r="${isSel ? 8 : 6}" />
           <rect class="map-pin-label-bg" x="${lb.x}" y="${lb.y}" width="${labelW}" height="19" rx="6" />
-          <text class="map-pin-label" x="${lb.tx}" y="${lb.y + 13.5}" text-anchor="${lb.anchor}">${d.emoji} ${d.name}</text>
+          <text class="map-pin-label" x="${lb.tx}" y="${lb.y + 13.5}" text-anchor="${lb.anchor}">${d.emoji} ${d.name}${isVisited ? ' ✓' : ''}</text>
         </g>
       `;
     }).join('');
