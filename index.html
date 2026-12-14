@@ -26,12 +26,16 @@
       </div>
 
       <div class="header-actions">
-        <button id="btn-gamechangers" class="icon-btn" type="button" title="Eigen Gamechangers beheren">
+        <button id="btn-help" class="icon-btn help-btn" type="button" title="Korte uitleg: hoe werkt de game?">
+          <span class="btn-emoji" aria-hidden="true">❓</span>
+          <span class="btn-label">Uitleg</span>
+        </button>
+        <button id="btn-gamechangers" class="icon-btn" type="button" title="Docent / Extra: eigen Gamechanger-kaarten toevoegen">
           <span class="btn-emoji" aria-hidden="true">🃏</span>
-          <span class="btn-label">Gamechangers</span>
+          <span class="btn-label">Eigen kaarten</span>
           <span id="custom-gc-badge" class="mini-badge hidden">0</span>
         </button>
-        <button id="btn-teacher" class="icon-btn" type="button" title="Docent & Canvas Embed info">
+        <button id="btn-teacher" class="icon-btn" type="button" title="Docent, Canvas Embed & Code-checker">
           <span class="btn-emoji" aria-hidden="true">🎓</span>
           <span class="btn-label">Canvas / Info</span>
         </button>
@@ -69,9 +73,9 @@
 
       <div class="hud-meters">
         <!-- Budget Meter -->
-        <div class="meter-card" id="meter-budget-card">
+        <div class="meter-card" id="meter-budget-card" tabindex="0" title="Je reisbudget (€5.000 start). Kom je onder €0, dan ben je Game Over." data-tip="Je reisbudget (€5.000 start). Kom je onder €0? Dan ben je Game Over.">
           <div class="meter-head">
-            <span class="meter-label">💶 Budget</span>
+            <span class="meter-label">💶 Budget <span class="meter-info" aria-hidden="true">ⓘ</span></span>
             <span id="hud-budget-val" class="meter-value">€5.000</span>
           </div>
           <div class="meter-track">
@@ -82,9 +86,9 @@
         </div>
 
         <!-- CO2 / Aardes Meter -->
-        <div class="meter-card" id="meter-co2-card">
+        <div class="meter-card" id="meter-co2-card" tabindex="0" title="Je CO₂-ruimte (4,0 aardes). Hoe groener je reist, hoe meer je overhoudt. Op 0 = Game Over." data-tip="Je CO₂-ruimte (4,0 aardes). Groen reizen = meer over. Op 0 = Game Over.">
           <div class="meter-head">
-            <span class="meter-label">🌍 Aardes over</span>
+            <span class="meter-label">🌍 Aardes (CO₂) <span class="meter-info" aria-hidden="true">ⓘ</span></span>
             <span id="hud-co2-val" class="meter-value">4,00 / 4,0</span>
           </div>
           <div id="hud-earths" class="earths-visual" aria-hidden="true"></div>
@@ -93,9 +97,9 @@
         </div>
 
         <!-- Dooms Clock / Tijd Meter -->
-        <div class="meter-card" id="meter-time-card">
+        <div class="meter-card" id="meter-time-card" tabindex="0" title="Dooms Clock: je 24 vakantiedagen. Reistijd gaat eraf; groen reizen geeft bonustijd. Op 0 = Game Over." data-tip="Je 24 vakantiedagen (Dooms Clock). Reistijd gaat eraf. Op 0 = Game Over.">
           <div class="meter-head">
-            <span class="meter-label">⏱️ Dooms Clock</span>
+            <span class="meter-label">⏱️ Vakantiedagen <span class="meter-info" aria-hidden="true">ⓘ</span></span>
             <span id="hud-time-val" class="meter-value">24,0 dagen</span>
           </div>
           <div class="meter-track">
@@ -106,9 +110,9 @@
         </div>
 
         <!-- Fun / Belevenis Meter -->
-        <div class="meter-card" id="meter-fun-card">
+        <div class="meter-card" id="meter-fun-card" tabindex="0" title="Hoe leuk en bijzonder je reis is. Meer Belevenis-punten = hogere eindscore!" data-tip="Hoe leuk en bijzonder je reis is. Meer punten = hogere eindscore!">
           <div class="meter-head">
-            <span class="meter-label">⭐ Belevenis</span>
+            <span class="meter-label">⭐ Belevenis <span class="meter-info" aria-hidden="true">ⓘ</span></span>
             <span id="hud-fun-val" class="meter-value">0 pt</span>
           </div>
           <div class="meter-track">
@@ -121,11 +125,14 @@
 
       <!-- Active Mission Strip -->
       <div id="hud-mission-strip" class="hud-mission-strip">
-        <span class="mission-tag">🎯 MISSIE</span>
+        <span class="mission-tag">🎯 DOEL</span>
         <span id="hud-mission-title" class="mission-title-text">De Wereld-Influencer</span>
         <span id="hud-mission-reqs" class="mission-reqs"></span>
       </div>
     </section>
+
+    <!-- Non-blocking First-Time Walkthrough Banner -->
+    <div id="tour-banner" class="tour-banner hidden" role="region" aria-label="Korte rondleiding"></div>
 
     <!-- Main Dynamic Stage -->
     <main id="game-stage" class="game-stage">
@@ -254,7 +261,7 @@
           <ul class="clean-list">
             <li><strong>Solo in Canvas:</strong> Studenten spelen individueel, vullen optioneel hun reflectie in en klikken op <em>"Kopieer Canvas-rapport"</em> of downloaden hun Reispaspoort om in te leveren.</li>
             <li><strong>Klassikaal (Digibord):</strong> Kies <strong>2 Teams</strong> op het startscherm (of gebruik <code>?mode=teams</code>) en klik rechtsboven op <code>⛶</code> voor volledig scherm.</li>
-            <li><strong>URL-parameters:</strong> Gebruik <code>?mission=client_family</code> (balie-opdracht), <code>?zone=europe</code>, <code>?autostart=1</code> of <code>?set=classic</code> (alleen de 6 originele bestemmingen uit <em>Keuzemogelijkheden DEF</em>).</li>
+            <li><strong>URL-parameters:</strong> Gebruik <code>?mission=client_family</code> (balie-opdracht), <code>?zone=europe</code>, <code>?timer=off</code> (rustige quiz zonder tijdsdruk), <code>?autostart=1</code> of <code>?set=classic</code> (alleen de 6 originele bestemmingen uit <em>Keuzemogelijkheden DEF</em>).</li>
             <li><strong>Eigen prijzen of CO₂ aanpassen?</strong> Alle tabellen staan overzichtelijk in <code>js/data.js</code>.</li>
           </ul>
         </div>
@@ -267,8 +274,8 @@
             <li><strong>Dooms Clock &amp; Duurzaamheid:</strong> Je reistijd gaat direct van je 24 dagen af. Hoge CO₂-uitstoot versnelt bovendien de klimaatklok; groen reizen levert juist bonustijd op!</li>
             <li><strong>Berlijn + Fiets regel:</strong> Zoals in <em>Keuzemogelijkheden DEF</em> kost 7 dagen fietsen naar Berlijn meer tijd, maar verlaagt het de verblijfskosten ter plekke aanzienlijk.</li>
             <li><strong>Dilemma's &amp; Contextbewuste Gamechangers:</strong> Onderweg kies je wat je met je hondje doet en trek je een Gamechanger-kaart die past bij jouw vervoer en bestemming.</li>
-            <li><strong>Klimaatquiz:</strong> 2 vragen uit een pool van 26 (afgestemd op jouw reis, 12 sec. per vraag). Goed = +€100 &amp; +8 Belevenis, binnen 4 sec. = extra snelheidsbonus.</li>
-            <li><strong>RED Button:</strong> Gokken op een gratis lokale gids die je extra dagen &amp; punten oplevert — met 35% risico op beroving!</li>
+            <li><strong>Klimaatquiz:</strong> 2 vragen uit een pool van 26 (afgestemd op jouw reis). Met 12 sec. timer (incl. snelheidsbonus) of in <em>Rustige modus</em> zonder tijdsdruk (<code>?timer=off</code>).</li>
+            <li><strong>RED Button:</strong> Gokken op een gratis lokale gids die je extra dagen &amp; punten oplevert — met 35% risico op beroving! Veilig overslaan mag altijd.</li>
             <li><strong>Klimaatcoach &amp; Reispaspoort:</strong> Aan het eind zie je een concrete CO₂-vergelijking (kg CO₂ &amp; autokilometers), persoonlijke <em>Wat als…?</em>-tips, 17 badges, het 24-bestemmingen stempelboek en een optioneel reflectievak voor Canvas.</li>
             <li><strong>Sneltoetsen:</strong> Gebruik de toetsen <kbd>1</kbd>–<kbd>9</kbd> (en <kbd>0</kbd> voor de 10e kaart) om keuzekaarten te kiezen.</li>
           </ul>
@@ -291,6 +298,71 @@
             <button id="btn-verify-clear" type="button" class="btn-secondary btn-sm">Wissen</button>
           </div>
           <div id="verify-result" class="verify-result hidden"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Hoe werkt het? (Korte uitleg voor nieuwe spelers & digibord-intro) -->
+  <div id="modal-help" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-help-title">
+    <div class="modal-panel modal-lg">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">MBO College Airport • Korte speluitleg</span>
+          <h2 id="modal-help-title">❓ Hoe werkt Reisbureau van de Toekomst?</h2>
+        </div>
+        <button class="modal-close" data-close-modal="modal-help" type="button" aria-label="Sluiten">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-intro">
+          Geen ervaren gamer? Geen probleem! In <strong>5 simpele klik-stappen</strong> stel je een slimme én duurzame vakantie samen. Je kunt niets kapotmaken en tot halverwege altijd een stap terug.
+        </p>
+
+        <div class="help-steps-grid">
+          <div class="help-step-card">
+            <span class="help-step-num">1</span>
+            <h3>Plan je reis</h3>
+            <p>Kies je <strong>bestemming</strong>, <strong>vervoer</strong>, wat je doet met je <strong>hondje</strong>, je <strong>verblijf</strong> en je <strong>activiteit</strong>.</p>
+          </div>
+          <div class="help-step-card">
+            <span class="help-step-num">2</span>
+            <h3>Blijf boven nul</h3>
+            <p>Houd <strong>💶 Budget</strong>, <strong>🌍 Aardes (CO₂)</strong> en <strong>⏱️ Vakantiedagen</strong> boven 0 — anders ben je Game Over.</p>
+          </div>
+          <div class="help-step-card">
+            <span class="help-step-num">3</span>
+            <h3>Haal je doel &amp; lever in</h3>
+            <p>Scoor <strong>⭐ Belevenis</strong>, haal je missie (+350 bonus) en kopieer aan het eind je <strong>Reispaspoort</strong> voor Canvas.</p>
+          </div>
+        </div>
+
+        <h3 class="help-subhead">Wat betekenen de begrippen?</h3>
+        <div class="help-glossary">
+          <div class="glossary-item">
+            <strong>🌍 Aardes (CO₂-budget)</strong>
+            <span>Je start met 4,0 aardes. Vliegen kost veel aardes, fietsen of de trein bijna niets. Op 0 = Game Over.</span>
+          </div>
+          <div class="glossary-item">
+            <strong>⏱️ Vakantiedagen (Dooms Clock)</strong>
+            <span>Je hebt 24 dagen. Lange reistijd gaat eraf; heel duurzaam reizen levert aan het einde bonustijd op.</span>
+          </div>
+          <div class="glossary-item">
+            <strong>🃏 Gamechanger &amp; 🧠 Quiz</strong>
+            <span>Onderweg trek je 1 verrassingskaart (meevaller of tegenvaller) en krijg je 2 korte klimaatvragen voor extra budget.</span>
+          </div>
+          <div class="glossary-item">
+            <strong>🚨 De RED Button</strong>
+            <span>Een spannende gok op een gratis lokale gids. Je móét niet drukken: veilig overslaan mag altijd!</span>
+          </div>
+        </div>
+
+        <div class="help-tips-strip">
+          <span>💡 <strong>Handig:</strong> Zweef met je muis over een keuze om vooraf op de meters te zien wat het kost. Verkeerd geklikt? Gebruik <strong>← Stap terug</strong>. Liever geen tijdsdruk bij de quiz? Zet <strong>🐢 Rustige quiz</strong> aan.</span>
+        </div>
+
+        <div class="help-actions">
+          <button id="btn-start-tour" type="button" class="btn-secondary">🧭 Start korte rondleiding in de game</button>
+          <button data-close-modal="modal-help" type="button" class="btn-primary">👍 Duidelijk, ik ga spelen!</button>
         </div>
       </div>
     </div>

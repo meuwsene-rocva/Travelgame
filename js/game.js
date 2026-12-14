@@ -140,6 +140,7 @@
   const LS_BADGES = 'rocva_travelgame_badges_v1';
   const LS_HOF = 'rocva_travelgame_hof_v1';
   const LS_VISITED = 'rocva_travelgame_visited_v1';
+  const LS_TOUR = 'rocva_travelgame_tour_done_v1';
   const seenQuizIdx = new Set();
 
   function lsRead(key, fallback) {
@@ -281,12 +282,107 @@
       avatar1: '🎒',
       avatar2: '🧭',
       dogName: 'Bowie',
-      missionId: 'influencer'
+      missionId: 'influencer',
+      relaxedQuiz: false // ?timer=off of schakelaar -> quiz zonder tijdsdruk
     },
+    tourActive: false,
+    tourStep: 0,
     currentTeamIndex: 0, // 0 or 1
     teamResults: [],
     run: null // active player run state
   };
+
+  /* ---------- Korte interactieve rondleiding (niet-blokkerend) ---------- */
+  const TOUR_STEPS = [
+    {
+      selector: '.hud-meters',
+      icon: '📊',
+      title: 'Jouw 4 meters (blijf boven nul!)',
+      text: 'Houd 💶 Budget, 🌍 Aardes (CO₂) en ⏱️ Vakantiedagen boven 0, anders ben je Game Over. ⭐ Belevenis geeft extra punten!'
+    },
+    {
+      selector: '#hud-mission-strip',
+      icon: '🎯',
+      title: 'Jouw reisdoel (missie)',
+      text: 'Hier zie je steeds wat je moet halen voor +350 bonuspunten. Elk vinkje wordt vanzelf groen zodra je eraan voldoet.'
+    },
+    {
+      selector: '.zone-bar',
+      icon: '🗺️',
+      title: 'Kies eerst een regio & bestemming',
+      text: 'Wissel tussen Dichtbij, Europa en Wereld en klik op een rode pin op de kaart óf op een kaartje eronder.'
+    },
+    {
+      selector: '#dest-grid',
+      icon: '💡',
+      title: 'Handige tips: preview & Stap terug',
+      text: 'Zweef met je muis over een keuzekaart om op de meters alvast te zien wat het kost. Verkeerd geklikt? Gebruik ← Stap terug!'
+    }
+  ];
+
+  function clearTourHighlight() {
+    $$('.tour-highlight').forEach(el => el.classList.remove('tour-highlight'));
+  }
+
+  function endTour(markDone = true) {
+    appState.tourActive = false;
+    clearTourHighlight();
+    const banner = $('#tour-banner');
+    if (banner) {
+      banner.classList.add('hidden');
+      banner.innerHTML = '';
+    }
+    if (markDone) lsWrite(LS_TOUR, true);
+  }
+
+  function renderTourBanner() {
+    const banner = $('#tour-banner');
+    if (!banner || !appState.tourActive) return;
+    const step = TOUR_STEPS[appState.tourStep];
+    if (!step) {
+      endTour(true);
+      return;
+    }
+    clearTourHighlight();
+    const target = $(step.selector);
+    if (target) target.classList.add('tour-highlight');
+
+    const isLast = appState.tourStep >= TOUR_STEPS.length - 1;
+    banner.classList.remove('hidden');
+    banner.innerHTML = `
+      <div class="tour-inner">
+        <div class="tour-badge">${step.icon} Rondleiding ${appState.tourStep + 1}/${TOUR_STEPS.length}</div>
+        <div class="tour-copy">
+          <strong>${escapeHtml(step.title)}</strong>
+          <span>${escapeHtml(step.text)}</span>
+        </div>
+        <div class="tour-actions">
+          <button type="button" class="btn-ghost-sm" id="btn-tour-skip">Overslaan</button>
+          <button type="button" class="btn-primary btn-sm" id="btn-tour-next">${isLast ? '👍 Begrepen!' : 'Volgende →'}</button>
+        </div>
+      </div>
+    `;
+    $('#btn-tour-skip', banner).addEventListener('click', () => {
+      AUDIO.click();
+      endTour(true);
+    });
+    $('#btn-tour-next', banner).addEventListener('click', () => {
+      AUDIO.click();
+      if (isLast) {
+        endTour(true);
+      } else {
+        appState.tourStep += 1;
+        renderTourBanner();
+      }
+    });
+  }
+
+  function startTour(force = false) {
+    if (!force && lsRead(LS_TOUR, false)) return;
+    appState.tourActive = true;
+    appState.tourStep = 0;
+    renderTourBanner();
+  }
 
   function getActiveDestinations() {
     if (appState.classicOnly && Array.isArray(DATA.config.classicIds)) {
@@ -659,6 +755,7 @@
 
   function renderStartScreen() {
     sceneToken++;
+    endTour(false);
     appState.run = null;
     appState.teamResults = [];
     appState.currentTeamIndex = 0;
@@ -669,6 +766,7 @@
     const activeDests = getActiveDestinations();
     const visited = getVisitedDestinations();
     const visitedCount = activeDests.filter(d => visited[d.id]).length;
+    const activeMission = DATA.missions.find(m => m.id === s.missionId) || DATA.missions[0];
 
     stage.innerHTML = `
       <section class="stage-card">
@@ -677,9 +775,20 @@
             <div class="hero-kicker">✈ MBO College Airport • Duurzaamheidsgame${appState.classicOnly ? ' (Klassieke 6)' : ''}</div>
             <h2 class="hero-heading">Plan de slimste reis — <span>red je budget én de planeet.</span></h2>
             <p class="hero-sub">
-              Jij start met <strong>€5.000</strong>, <strong>4,0 aardes</strong> aan CO₂-ruimte en <strong>24 dagen</strong> op de Dooms Clock.
-              Voltooi je missie of <strong>Balie-opdracht</strong>, overleef Gamechangers en durf jij op de <strong>RED Button</strong> te drukken?
+              Jij start met <strong>€5.000 budget</strong>, <strong>4,0 aardes</strong> (CO₂-ruimte) en <strong>24 vakantiedagen</strong>.
+              Maak 5 slimme keuzes, blijf met alle meters boven nul en haal een hoge rang op je Reispaspoort!
             </p>
+            <div class="quick-guide-strip" aria-label="Zo werkt het in 3 stappen">
+              <div class="qg-head">
+                <strong>👋 Nieuw? Zo speel je in 30 seconden:</strong>
+                <button type="button" class="qg-link" id="btn-open-help-inline">❓ Volledige uitleg</button>
+              </div>
+              <ol class="qg-steps">
+                <li><strong>Plan in 5 klikken:</strong> bestemming, vervoer, hondje, verblijf &amp; activiteit.</li>
+                <li><strong>Blijf boven nul:</strong> houd 💶 geld, 🌍 aardes en ⏱️ dagen boven 0 (anders Game Over).</li>
+                <li><strong>Haal je doel:</strong> scoor ⭐ Belevenis &amp; lever je Reispaspoort in voor Canvas.</li>
+              </ol>
+            </div>
             <div class="hero-stats-row">
               <div class="hero-stat">
                 <strong>${activeDests.length} Bestemmingen</strong>
@@ -773,6 +882,19 @@
               </div>
             `}
 
+            <div class="setup-mission-pill" id="setup-mission-preview">
+              <div class="smp-text">
+                <small>Gekozen reisdoel:</small>
+                <strong id="smp-title">${activeMission.emoji} ${escapeHtml(activeMission.title)}</strong>
+              </div>
+              <button type="button" class="btn-ghost-sm" id="btn-jump-missions">Wijzig ↓</button>
+            </div>
+
+            <label class="relaxed-toggle">
+              <input id="chk-relaxed-quiz" type="checkbox" ${s.relaxedQuiz ? 'checked' : ''} />
+              <span><strong>🐢 Rustige quiz</strong> <small>(geen 12-sec. timer, op eigen tempo lezen)</small></span>
+            </label>
+
             <button id="btn-start-game" type="button" class="btn-primary btn-lg">
               🚀 Start de reis!
             </button>
@@ -780,14 +902,17 @@
         </div>
       </section>
 
-      <section class="stage-card">
+      <section class="stage-card" id="mission-section">
         <div class="step-header" style="margin-bottom: 6px;">
           <div>
             <span class="step-kicker">Kies een persoonlijke missie of een Balie-opdracht voor een klant</span>
             <h2 class="step-title">🎯 Wat is jouw reisdoel?</h2>
-            <p class="step-subtitle">Een missie geeft richting en +350 bonuspunten — kies een eigen uitdaging óf help een klant aan de reisbureaubalie!</p>
+            <p class="step-subtitle">Een missie geeft richting en +350 bonuspunten — speel je voor het eerst? Kies dan gerust <strong>Vrije Reis</strong> om rustig te oefenen!</p>
           </div>
-          <button id="btn-random-mission" type="button" class="btn-secondary btn-sm">🎲 Verrassingsmissie</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="btn-pick-freeplay" type="button" class="btn-secondary btn-sm">🌱 Eerste keer? Vrije Reis</button>
+            <button id="btn-random-mission" type="button" class="btn-secondary btn-sm">🎲 Verrassingsmissie</button>
+          </div>
         </div>
 
         <div class="mission-picker-grid">
@@ -806,6 +931,28 @@
 
       ${renderTrophyRoomHtml()}
     `;
+
+    const syncMissionPreview = (missionId) => {
+      const m = DATA.missions.find(x => x.id === missionId) || DATA.missions[0];
+      const titleEl = $('#smp-title', stage);
+      if (titleEl && m) titleEl.textContent = `${m.emoji} ${m.title}`;
+      $$('.mission-card', stage).forEach(c => c.classList.toggle('selected', c.dataset.mission === m.id));
+    };
+
+    $('#btn-open-help-inline', stage)?.addEventListener('click', () => {
+      AUDIO.click();
+      $('#modal-help')?.classList.remove('hidden');
+    });
+
+    $('#btn-jump-missions', stage)?.addEventListener('click', () => {
+      AUDIO.click();
+      $('#mission-section', stage)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    $('#chk-relaxed-quiz', stage)?.addEventListener('change', e => {
+      appState.setup.relaxedQuiz = !!e.target.checked;
+      AUDIO.click();
+    });
 
     $$('.mode-btn', stage).forEach(btn => {
       btn.addEventListener('click', () => {
@@ -829,8 +976,15 @@
       card.addEventListener('click', () => {
         AUDIO.click();
         appState.setup.missionId = card.dataset.mission;
-        $$('.mission-card', stage).forEach(c => c.classList.toggle('selected', c === card));
+        syncMissionPreview(card.dataset.mission);
       });
+    });
+
+    $('#btn-pick-freeplay', stage)?.addEventListener('click', () => {
+      AUDIO.click();
+      appState.setup.missionId = 'freeplay';
+      syncMissionPreview('freeplay');
+      showToast('🌱 Vrije Reis gekozen — geen extra missie-eisen, ideaal om te starten!');
     });
 
     $('#btn-random-mission', stage).addEventListener('click', () => {
@@ -838,7 +992,7 @@
       const pool = DATA.missions.filter(m => m.id !== 'freeplay');
       const pick = pool[Math.floor(Math.random() * pool.length)];
       appState.setup.missionId = pick.id;
-      $$('.mission-card', stage).forEach(c => c.classList.toggle('selected', c.dataset.mission === pick.id));
+      syncMissionPreview(pick.id);
       showToast(`🎯 Missie getrokken: ${pick.title}!`);
     });
 
@@ -913,6 +1067,7 @@
     const selectDest = (destId) => {
       const dest = activeDests.find(d => d.id === destId) || DATA.destinations.find(d => d.id === destId);
       if (!dest) return;
+      if (appState.tourActive) endTour(true);
       pushRunSnapshot(1);
       AUDIO.coin();
       r.destination = dest;
@@ -993,6 +1148,7 @@
     });
 
     showZone(appState.destZone);
+    startTour(false);
   }
 
   /* ---------- STEP 2: VERVOER ---------- */
@@ -1523,8 +1679,51 @@
     const questions = selectQuizQuestions(r, pool, Math.min(cfg.perRun, pool.length));
     let qIdx = 0;
 
+    const showIntro = () => {
+      const relaxed = !!appState.setup.relaxedQuiz;
+      const stage = $('#game-stage');
+      stage.innerHTML = `
+        <section class="stage-card quiz-intro-card">
+          <div class="dilemma-hero-icon">🧠</div>
+          <span class="step-kicker">Bonusronde • ${questions.length} korte vragen</span>
+          <h2 class="step-title">Klaar voor de Klimaatquiz?</h2>
+          <p class="step-subtitle" style="max-width:54ch;margin:0 auto 14px;">
+            Test je kennis over duurzaam reizen! Elk goed antwoord levert direct <strong>+${fmtEuro(cfg.rewardMoney)}</strong> en <strong>+${cfg.rewardFun} ⭐ Belevenis</strong> op.
+            Fout antwoord? Geen straf — je leert meteen iets bij!
+          </p>
+
+          <div class="quiz-mode-switch" role="group" aria-label="Kies tempo van de quiz">
+            <button type="button" class="qm-btn ${!relaxed ? 'active' : ''}" data-qmode="timed">
+              <strong>⏱️ Met timer (${cfg.seconds} sec.)</strong>
+              <span>+⚡ ${cfg.fastBonusFun} ⭐ bonus als je binnen ${cfg.fastSeconds} sec. antwoordt</span>
+            </button>
+            <button type="button" class="qm-btn ${relaxed ? 'active' : ''}" data-qmode="relaxed">
+              <strong>🐢 Zonder tijdsdruk</strong>
+              <span>Rustig lezen op je eigen tempo (geen tijdslimiet)</span>
+            </button>
+          </div>
+
+          <button id="btn-quiz-start" type="button" class="btn-primary btn-lg">🧠 Start de quiz →</button>
+        </section>
+      `;
+
+      $$('.qm-btn', stage).forEach(btn => {
+        btn.addEventListener('click', () => {
+          AUDIO.click();
+          appState.setup.relaxedQuiz = btn.dataset.qmode === 'relaxed';
+          $$('.qm-btn', stage).forEach(b => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      $('#btn-quiz-start', stage).addEventListener('click', () => {
+        AUDIO.click();
+        showQuestion();
+      });
+    };
+
     const showQuestion = () => {
       const token = ++sceneToken;
+      const relaxed = !!appState.setup.relaxedQuiz;
       const q = questions[qIdx];
       const opts = shuffle(q.options.map((text, i) => ({ text, correct: i === q.answer })));
       r.quizTotal += 1;
@@ -1534,18 +1733,27 @@
         <section class="stage-card quiz-card">
           <div class="quiz-head">
             <div>
-              <span class="step-kicker">Klimaatquiz • Vraag ${qIdx + 1} van ${questions.length}</span>
+              <span class="step-kicker">Klimaatquiz • Vraag ${qIdx + 1} van ${questions.length}${relaxed ? ' • 🐢 Rustige modus' : ''}</span>
               <h2 class="step-title">🧠 ${escapeHtml(q.q)}</h2>
             </div>
-            <div class="quiz-timer" id="quiz-timer" aria-live="polite">
-              <svg viewBox="0 0 44 44" aria-hidden="true">
-                <circle cx="22" cy="22" r="19" class="qt-bg" />
-                <circle cx="22" cy="22" r="19" class="qt-fg" id="qt-ring" pathLength="100" />
-              </svg>
-              <span id="qt-num">${cfg.seconds}</span>
-            </div>
+            ${relaxed ? `
+              <div class="quiz-timer is-relaxed" id="quiz-timer" title="Geen tijdsdruk — neem rustig je tijd">
+                <span class="qt-relaxed-icon">🐢</span>
+              </div>
+            ` : `
+              <div class="quiz-timer" id="quiz-timer" aria-live="polite">
+                <svg viewBox="0 0 44 44" aria-hidden="true">
+                  <circle cx="22" cy="22" r="19" class="qt-bg" />
+                  <circle cx="22" cy="22" r="19" class="qt-fg" id="qt-ring" pathLength="100" />
+                </svg>
+                <span id="qt-num">${cfg.seconds}</span>
+              </div>
+            `}
           </div>
-          <p class="step-subtitle">Goed = <strong>+${fmtEuro(cfg.rewardMoney)}</strong> &amp; <strong>+${cfg.rewardFun} ⭐</strong> • binnen ${cfg.fastSeconds} sec. = <strong>⚡ +${cfg.fastBonusFun} extra</strong></p>
+          <p class="step-subtitle">
+            Goed = <strong>+${fmtEuro(cfg.rewardMoney)}</strong> &amp; <strong>+${cfg.rewardFun} ⭐</strong>
+            ${relaxed ? ' • 🐢 Neem rustig je tijd om te lezen' : ` • binnen ${cfg.fastSeconds} sec. = <strong>⚡ +${cfg.fastBonusFun} extra</strong>`}
+          </p>
 
           <div class="choices-grid quiz-options">
             ${opts.map((o, i) => `
@@ -1565,35 +1773,38 @@
       const ring = $('#qt-ring', stage);
       const num = $('#qt-num', stage);
       let lastSec = cfg.seconds;
+      let timer = null;
 
-      const timer = setInterval(() => {
-        if (token !== sceneToken || answered) { clearInterval(timer); return; }
-        const elapsed = (performance.now() - started) / 1000;
-        const left = Math.max(0, cfg.seconds - elapsed);
-        ring.style.strokeDashoffset = `${100 - (left / cfg.seconds) * 100}`;
-        const sec = Math.ceil(left);
-        if (sec !== lastSec) {
-          lastSec = sec;
-          num.textContent = sec;
-          if (sec <= 3 && sec > 0) {
-            AUDIO.tick(880);
-            $('#quiz-timer', stage).classList.add('urgent');
+      if (!relaxed) {
+        timer = setInterval(() => {
+          if (token !== sceneToken || answered) { clearInterval(timer); return; }
+          const elapsed = (performance.now() - started) / 1000;
+          const left = Math.max(0, cfg.seconds - elapsed);
+          if (ring) ring.style.strokeDashoffset = `${100 - (left / cfg.seconds) * 100}`;
+          const sec = Math.ceil(left);
+          if (sec !== lastSec) {
+            lastSec = sec;
+            if (num) num.textContent = sec;
+            if (sec <= 3 && sec > 0) {
+              AUDIO.tick(880);
+              $('#quiz-timer', stage)?.classList.add('urgent');
+            }
           }
-        }
-        if (left <= 0) {
-          clearInterval(timer);
-          answer(-1);
-        }
-      }, 100);
+          if (left <= 0) {
+            clearInterval(timer);
+            answer(-1);
+          }
+        }, 100);
+      }
 
       const answer = (optIdx) => {
         if (answered || token !== sceneToken) return;
         answered = true;
-        clearInterval(timer);
+        if (timer) clearInterval(timer);
         const elapsed = (performance.now() - started) / 1000;
         const chosen = opts[optIdx];
         const correct = !!(chosen && chosen.correct);
-        const fast = correct && elapsed <= cfg.fastSeconds;
+        const fast = !relaxed && correct && elapsed <= cfg.fastSeconds;
 
         $$('.quiz-option', stage).forEach((btn, i) => {
           btn.disabled = true;
@@ -1641,7 +1852,7 @@
       });
     };
 
-    showQuestion();
+    showIntro();
   }
 
   /* ---------- STEP 4: VERMAAK ---------- */
@@ -1724,12 +1935,13 @@
       <section class="stage-card">
         ${renderDangerBanner(r)}
         <div class="red-button-stage">
-          <span class="step-kicker">Stap 5 van 6 • Risico-Keuze (Push Your Luck)</span>
+          <span class="step-kicker">Stap 5 van 6 • Optioneel risico</span>
           <h2 class="step-title">🚨 De RED Button — Durf je te gokken?</h2>
           <p class="step-subtitle" style="max-width:56ch;">
             Een onbekende <strong>gratis lokale gids</strong> biedt aan om je alle geheime shortcuts van <strong>${escapeHtml(r.destination.name)}</strong> te laten zien.
-            Lukt het, dan win je gigantisch veel tijd &amp; punten… maar er is een écht risico op beroving!
+            Lukt het, dan win je extra dagen &amp; punten… maar er is 35% kans op beroving!
           </p>
+          <p class="red-coach-hint">💡 <strong>Tip:</strong> Je bent niet verplicht om te drukken. Sta je er al goed voor? Dan is <em>Veilig spelen</em> hieronder vaak de slimste keuze!</p>
 
           <div class="odds-bar" aria-label="Kansverdeling">
             <div class="odds-seg odds-win">45% Jackpot (+4d, +€200, +25⭐)</div>
@@ -2626,6 +2838,24 @@
     });
 
     // Modals open/close
+    $('#btn-help')?.addEventListener('click', () => {
+      AUDIO.click();
+      $('#modal-help')?.classList.remove('hidden');
+    });
+
+    $('#btn-start-tour')?.addEventListener('click', () => {
+      AUDIO.click();
+      $('#modal-help')?.classList.add('hidden');
+      if (!appState.run) {
+        appState.currentTeamIndex = 0;
+        appState.teamResults = [];
+        appState.run = createFreshRun(0);
+        updateHud();
+        renderStep1Destination();
+      }
+      startTour(true);
+    });
+
     $('#btn-gamechangers').addEventListener('click', () => {
       AUDIO.click();
       renderCustomGcList();
@@ -2757,6 +2987,7 @@
     const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
     cards.forEach((card, i) => {
       if (i > 9) return; // 1-9 en 0 voor de 10e kaart
+      const keyNum = String((i + 1) % 10);
       let hint = card.querySelector(':scope > .key-hint');
       if (!hint) {
         hint = document.createElement('span');
@@ -2764,7 +2995,8 @@
         hint.setAttribute('aria-hidden', 'true');
         card.appendChild(hint);
       }
-      hint.textContent = String((i + 1) % 10);
+      hint.textContent = keyNum;
+      hint.title = `Sneltoets ${keyNum}`;
     });
   }
 
@@ -2776,9 +3008,16 @@
       if (window.scrollY > 140) window.scrollTo({ top: 0, behavior: 'smooth' });
     }).observe(stage, { childList: true });
     document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        $$('.modal-backdrop:not(.hidden)').forEach(m => m.classList.add('hidden'));
+        return;
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target && e.target.tagName) || '';
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || (e.target && e.target.isContentEditable)) return;
+      if (e.key === 'Tab' || /^[0-9]$/.test(e.key)) {
+        document.body.classList.add('kb-hints');
+      }
       if ($$('.modal-backdrop').some(m => !m.classList.contains('hidden'))) return;
       if (!/^[0-9]$/.test(e.key)) return;
       const cards = $$('#game-stage .choice-card').filter(c => !c.disabled);
@@ -2795,6 +3034,9 @@
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('set') === 'classic') appState.classicOnly = true;
+      if (params.get('timer') === 'off' || params.get('relaxed') === '1') {
+        appState.setup.relaxedQuiz = true;
+      }
       const mode = params.get('mode');
       if (mode === 'solo' || mode === 'teams') appState.mode = mode;
       const mission = params.get('mission');

@@ -4,17 +4,18 @@ Een interactieve HTML5 duurzaamheids- en budgetgame voor **MBO College Airport**
 
 ## Functies
 - **MBO College Airport-branding** met het college-logo en de rode huisstijl (`#ED1A3B` rood, `#1A1D23` antraciet, wit).
-- **4 Live Meters met hover-preview:** Budget (€5.000), Aardes / CO₂ (4,0), Dooms Clock (24 vakantiedagen) en Belevenis-punten. Zweef over een kaartje om direct te zien waar je meters op uitkomen (+ gevarenzone-waarschuwing en **← Stap terug**).
+- **Instapvriendelijke uitleg & eerste-keer rondleiding:** Prominente **❓ Uitleg**-knop in de balk (ook bruikbaar als 1-minuut digibord-intro), een 3-stappen snelgids op het startscherm, duidelijke uitleg-tooltips op alle 4 meters en een niet-blokkerende rondleiding van 4 tips bij het eerste potje.
+- **4 Live Meters met hover-preview:** Budget (€5.000), Aardes / CO₂ (4,0), Vakantiedagen / Dooms Clock (24 dagen) en Belevenis-punten. Zweef over een kaartje om direct te zien waar je meters op uitkomen (+ gevarenzone-waarschuwing en **← Stap terug**).
 - **24 bestemmingen met filtertabs & stempelboek** — 🚲 *Dichtbij* (Texel, Maastricht, Ardennen, Londen, Berlijn), 🚆 *Europa* (Parijs, Barcelona, Rome, Praag, Wenen, Kopenhagen, Oostenrijkse Alpen, Noorse fjorden, IJsland) en ✈️ *Wereld* (Marrakesh, Dubai, Tanzania, Kaapstad, Bangkok, Bali, Tokio, Sydney, New York, Rio de Janeiro), plus een 🎲 *Verras me*-knop en een **Stempelboek** voor bezochte bestemmingen.
 - **Echte kaarten (SVG, Natural Earth)** in drie zoomniveaus (Nederland & buren, Europa, wereld) met klikbare pins, geanimeerde routes en reizend vervoermiddel + hondje.
 - De 6 originele bestemmingen gebruiken de exacte tabellen uit de spelopzet (`?set=classic` toont alleen deze 6); de 18 extra bestemmingen hebben **geschatte waarden** op basis van afstand en prijsniveau (vrij aan te passen in `js/data.js`).
 - **Reis-cutscene:** Na je vervoerskeuze vliegt/rijdt/fietst je voertuig live over de kaart, met optellende kosten, CO₂ en reistijd (overslaan kan).
-- **Klimaatquiz (26 vragen):** 2 vragen per reis (liefst passend bij jouw gekozen reis) met timer, snelheidsbonus en korte uitleg (aanpasbaar in `js/data.js`).
+- **Klimaatquiz (26 vragen) + Rustige modus:** Kort startscherm vóór de vragen beginnen, met keuze tussen 12-seconden timer (+ snelheidsbonus) of **🐢 Rustige quiz zonder tijdsdruk** (ook via `?timer=off`).
 - **17 badges + Hall of Fame + Stempelboek:** Verzamel badges (zoals *Spoorvreter*, *Spoor-Slimmerik*, *Top-Reisadviseur*, *Wereldverkenner*, *Planet Saver*) en strijd om de top-10 op het digibord.
-- **Illustraties per bestemming**, optellende eindscore met rang-stempel en **sneltoetsen 1–9 (en 0)** voor keuzekaarten.
+- **Illustraties per bestemming**, optellende eindscore met rang-stempel en **sneltoetsen 1–9 (en 0)** (badges verschijnen pas bij toetsenbordgebruik, zodat muisklikkers niet afgeleid worden).
 - **9 Missiekaarten & Balie-opdrachten:** 6 persoonlijke reisdoelen + 3 **Balie-opdrachten** waarbij studenten een klant aan het reisbureau adviseren (*Jong Gezin*, *Groene Zakenreiziger*, *Budget-Backpacker*).
-- **Dilemma's & Contextbewuste Gamechangers (12 kaarten):** Inclusief het *Hondje-dilemma*, 3D-flip Gamechangers die passen bij jouw vervoer/bestemming én een **Gamechanger Workshop** waarmee docenten eigen kaarten via een link kunnen delen in Canvas.
-- **De RED Button:** Echte *push-your-luck* gok-mechaniek met draaischijf (gratis lokale gids vs. risico op beroving).
+- **Dilemma's & Contextbewuste Gamechangers (12 kaarten):** Inclusief het *Hondje-dilemma*, 3D-flip Gamechangers die passen bij jouw vervoer/bestemming én **🃏 Eigen kaarten** (Workshop) waarmee docenten eigen kaarten via een link kunnen delen in Canvas.
+- **De RED Button:** Echte *push-your-luck* gok-mechaniek met draaischijf (gratis lokale gids vs. risico op beroving — veilig overslaan mag altijd).
 - **Klimaatcoach, Reflectie & Docent Code-checker:** Op het **Reispaspoort** zie je direct je concrete CO₂-impact (kg CO₂, autokm, bomen/jaar), persoonlijke *Wat als…?*-tips, een optioneel **reflectievak** voor Canvas, een iframe-veilige kopieer-fallback, een **vernieuwd PNG-paspoort** én een **Code-checker** in *Canvas / Info* om ingeleverde rapporten te verifiëren.
 - **Solo & 2-Teams Modus:** Beide teams kiezen hun eigen avatar, inclusief wisselscherm en kopieerbare klasuitslag.
 - **100% offline/schoolnetwerk-proof:** Geen externe frameworks of geblokkeerde CDN-assets; geluidseffecten worden lokaal gegenereerd via de Web Audio API (met mute-knop).
@@ -45,7 +46,7 @@ Open een Canvas-pagina of opdracht, klik rechtsonder op de HTML-editor (`</>`), 
 </iframe>
 ```
 
-> **Tip voor docenten:** Heb je via de knop **🃏 Gamechangers** eigen klas-kaarten gemaakt? Klik in de Workshop op **🔗 Kopieer Canvas-link met eigen kaarten** en gebruik die URL als `src` in de iframe hierboven!
+> **Tip voor docenten:** Heb je via de knop **🃏 Eigen kaarten** klas-kaarten gemaakt? Klik in de Workshop op **🔗 Kopieer Canvas-link met eigen kaarten** en gebruik die URL als `src` in de iframe hierboven!
 
 ### Handige URL-parameters voor gerichte Canvas-opdrachten
 Je kunt achter `https://meuwsene-rocva.github.io/Travelgame/` parameters meegeven om de game vooraf in te stellen:
@@ -55,6 +56,7 @@ Je kunt achter `https://meuwsene-rocva.github.io/Travelgame/` parameters meegeve
 | `mode` | `solo`, `teams` | Startscherm direct op Solo of 2 Teams |
 | `mission` | `influencer`, `eco_ninja`, `green_vip`, `culture_hunter`, `speedrunner`, `freeplay`, `client_family`, `client_business`, `client_backpacker` | Selecteert vooraf de gekozen missiekaart of Balie-opdracht |
 | `zone` | `near`, `europe`, `world` | Opent stap 1 op de tab *Dichtbij*, *Europa* of *Wereld* |
+| `timer` | `off` | Zet de 12-sec. quiztimer uit (*Rustige quiz* zonder tijdsdruk) |
 | `set` | `classic` | Toont alleen de 6 originele bestemmingen uit *Keuzemogelijkheden DEF* |
 | `autostart` | `1` | Slaat het startscherm over en opent direct de kaart |
 
